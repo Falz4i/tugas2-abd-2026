@@ -91,7 +91,7 @@ python -m src.audit_data --source "../../tugas1-abd-2026/data/processed/indonesi
 
 [Metadata Kaggle](https://www.kaggle.com/api/v1/datasets/view/azizainunnajib/indonesia-news) dan kartu dataset Hugging Face mencantumkan CC BY-NC 4.0. Pertahankan atribusi dan catatan perubahan. Periksa hak atas isi artikel serta risiko data pribadi sebelum membagikan teks lengkap.
 
-**Batas bukti skala.** Sumber mentah berukuran 2.162.503.032 byte dan Parquet bersih lokal 639.603.850 byte. Rilis publik hanya 26.035.873 byte dengan 848.028 artikel. Tautan ini sendiri belum memenuhi ambang [rubrik skala data](../README.md#penilaian). Konfirmasikan penerimaan bukti sumber dan pipeline dengan dosen atau pilih data yang memenuhi ambang dan boleh dipublikasikan.
+**Audit rilis awal.** Sumber mentah berukuran 2.162.503.032 byte dan Parquet bersih lokal 639.603.850 byte. Rilis awal 26.035.873 byte dipertahankan untuk kompatibilitas. Bukti skala untuk versi baru menggunakan satu berkas artikel yang memuat indeks pencarian judul.
 
 ## Kategori berita offline
 
@@ -129,4 +129,29 @@ print(hasil)
 
 Kueri mengembalikan `source`, `category`, `articles` dan `pct`. Persentase memakai semua artikel per media pada rentang bulan inklusif, termasuk yang belum terpetakan. Kombinasi tanpa data tidak menghasilkan baris. Pada seluruh arsip, total per media cocok dengan 332.444 dan 515.584 artikel. Perbandingan dua arah pada media, waktu dan judul dengan sumber bersih juga cocok, termasuk jumlah kemunculan setiap baris.
 
-Keluaran kategori masih lokal dan diabaikan Git. Dashboard lama tetap menggunakan rilis empat kolom. Sebelum mengaktifkan filter kategori di lingkungan publik, siapkan akses ke rilis kategori yang telah ditinjau.
+## Rilis v2
+
+Berkas utama `v2/articles.parquet` memuat 848.028 artikel dengan kategori, waktu, dan vektor pencarian lintas media. Ukuran lokal 637.890.567 byte setelah kompresi Zstandard. Ambang 500 MB dinilai dari berkas ini sendiri. Jangan menjumlahkan salinan proyeksi maupun baris prediksi. [Kartu dataset](../docs/hf-card.md) memuat daftar kolom dan sumber.
+
+### Indeks kemiripan
+
+Dari 100.000 judul yang dipilih dengan urutan hash ID, TF-IDF menghasilkan 18.837 istilah. TruncatedSVD (seed 42) merangkum pola kemunculan kata ke 192 dimensi float32. Model ini menjelaskan sekitar 16,43% variasi pada sampel. Kegunaannya terbatas pada eksplorasi kemiripan leksikal. Proses per bulan menormalisasi vektor dan membandingkan judul antarmedia dalam hari UTC yang sama. Sebanyak 154 vektor nol tidak diberi pasangan. Artikel yang tidak punya pasangan tetap dihitung.
+
+Setiap artikel mendapat paling banyak satu kandidat dengan skor kosinus positif tertinggi. Pasangan bersifat terarah. Ada 104.407 rekaman dengan skor minimal 0,80 untuk kedua arah secara keseluruhan. Dashboard menampilkan sampai 30 kandidat terbaru dari CNN ke Tempo. Ambang eksploratif tersebut belum dikalibrasi dengan label manusia. Topik dan peristiwa perlu diperiksa dari konteks. Indeks retrospektif ini tidak masuk fitur forecasting.
+
+### Reproduksi dan pemeriksaan
+
+Siapkan arsip resmi, hasil kategori dan prediksi dari langkah terdahulu. Jalankan dari akar repo.
+
+```bash
+python -m src.build_release
+python -m src.verify_release
+```
+
+Hasil utama dan proyeksi berada di `data/processed/v2/`. File prediksi berasal dari `data/processed/forecast_daily.parquet`. Untuk publikasi, gunakan tiga file Parquet sesuai jalur pada kartu dataset dan pasang kartu sebagai README di repo dataset. Pertahankan arsip empat kolom di akar. Setelah publikasi, jalankan `python -m src.verify_online` dari mesin pembuat rilis untuk membandingkan checksum dan menguji akses publik. Pembuatan ulang dengan versi pustaka lain bisa menghasilkan checksum baru.
+
+### Kueri aplikasi
+
+Arsip utama memakai `jejak_liputan.parquet`, kategori dan pasangan judul memakai `v2/dashboard.parquet`, sedangkan evaluasi hanya membaca split uji dari `v2/forecast_daily.parquet`. Semua jalur berada di bawah `hf://datasets/Falzz/jejak-liputan-indonesia/`. Kueri DuckDB memakai parameter terikat dan cache 30 menit, maksimal 64 entri. Koneksi pertama memerlukan akses internet untuk ekstensi httpfs. Bila sumber daring bermasalah, aplikasi menandai penggunaan salinan lokal. Tanpa salinan, aplikasi menampilkan pesan ketersediaan data.
+
+Hanya tahap pengolahan offline yang membaca vektor lengkap. Proyeksi dashboard menyimpan skor dan ID pasangan agar ringkasan dan tabel tidak perlu mengunduh indeks. Jangan masukkan berkas Parquet atau kredensial ke GitHub.

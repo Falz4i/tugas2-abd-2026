@@ -2,9 +2,10 @@
 import unittest
 from datetime import date
 
-from src.queries import monthly_summary, sample_titles
+from src.queries import DATASET, monthly_summary, sample_titles
 
 
+@unittest.skipUnless(DATASET.is_file(), "Arsip lokal belum tersedia")
 class NewsQueriesTest(unittest.TestCase):
     def test_full_archive(self):
         summary = monthly_summary(date(2014, 8, 1), date(2020, 5, 1))

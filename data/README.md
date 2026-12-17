@@ -2,6 +2,10 @@
 
 Dashboard membandingkan porsi judul berita yang memuat kata atau frasa tertentu pada arsip CNN Indonesia dan Tempo. Satu baris mewakili satu artikel yang lolos pembersihan Tugas 1.
 
+## Ketentuan data teks untuk rilis
+
+Setiap dokumen perlu memiliki waktu dan kategori atau wilayah. Skema lokal memuat waktu dan media. Kesesuaian kategori perlu diperiksa sebelum rilis. Hasil NLP, termasuk label isu, harus dihitung secara offline dan disimpan dalam Parquet sebelum dibaca dashboard melalui `hf://`. Berkas ringkas 26 MB saja belum membuktikan ambang skala data pada rubrik.
+
 ## Sumber dan cakupan
 
 Dataset **Indonesia News** dihimpun oleh azizainunnajib. Tiga berkas sumbernya adalah `cnn.csv`, `tempo.csv`, dan `tempo010619310520.csv`. [Unduh dataset di Kaggle](https://www.kaggle.com/datasets/azizainunnajib/indonesia-news).

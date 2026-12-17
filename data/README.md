@@ -59,3 +59,36 @@ contoh = sample_titles(awal, akhir, sources=["CNN Indonesia"], keyword="pemilu")
 
 Kedua fungsi mengembalikan DataFrame Polars. Rentang mencakup bulan awal dan akhir. Ringkasan menghasilkan kolom `month`, `source`, `total`, `hits`, dan `pct` (0–100). Kata kunci kosong menampilkan volume dengan `hits` dan `pct` kosong. Bulan tanpa arsip memiliki `total=0` dan `pct` kosong. Untuk ringkasan lintas bulan, hitung ulang persentase dari jumlah seluruh kecocokan dibagi jumlah seluruh artikel. Kueri judul mengembalikan hingga 100 baris.
 Uji penerimaan backend menggunakan data lokal dapat dijalankan dari akar repositori dengan `python -m unittest discover -s tests`.
+
+## Audit Parquet dan Hugging Face
+
+Jalankan dari akar repo setelah menyiapkan rilis resmi. Tanpa argumen, audit memeriksa skema, jumlah per media, bulan, SHA-256 dan profil waktu lokal. Opsi sumber membutuhkan Parquet bersih Tugas 1. Opsi daring membaca metadata, mengunduh revisi tetap untuk verifikasi dan menjalankan agregasi DuckDB lewat `hf://`.
+
+```powershell
+python -m src.audit_data
+python -m src.audit_data --source "../../tugas1-abd-2026/data/processed/indonesia_news_clean.parquet" --online
+```
+
+### Hasil pemeriksaan
+
+| Media | Rentang UTC dalam arsip | Artikel | Hari terisi | Hari tanpa rekaman dalam rentang | Tag hilang sebelum pengisian |
+|---|---|---:|---:|---:|---:|
+| CNN Indonesia | 4 Agustus 2014 sampai 31 Mei 2020 | 332.444 | 1.999 | 129 | 19.092 |
+| Tempo | 31 Desember 2014 sampai 31 Mei 2020 | 515.584 | 1.977 | 2 | 2.528 |
+
+- Semua 848.028 baris cocok dengan sumber bersih pada kolom media, waktu, dan judul. Perbandingan dua arah memakai `EXCEPT ALL` agar jumlah kemunculan tiap baris ikut diperiksa. Bulan sesuai waktu terbit. Tidak ada nilai null di empat kolom atau judul kosong.
+- Ada 13 pasangan CNN Indonesia dan 4 pasangan Tempo dengan media, waktu dan judul identik. Hash isi dalam setiap pasangan berbeda. Pertahankan kedua rekaman dan hindari menyimpulkan jumlah peristiwa unik dari jumlah artikel.
+- Hari kosong dihitung di antara tanggal pertama dan terakhir tiap media. Tandai sebagai celah arsip sebelum analisis deret waktu. Tidak ada bukti bahwa volume penerbitan pada hari tersebut nol.
+- Gunakan penanda `tags_missing` dari arsip bersih karena tag kosong sudah diisi. Tag belum menjadi kategori baku. Tentukan kategori atau wilayah sebelum rilis dan simpan hasil NLP secara offline.
+
+### Verifikasi rilis publik
+
+[Revisi yang diperiksa](https://huggingface.co/datasets/Falzz/jejak-liputan-indonesia/tree/9c71915b9a85724a4c2f29ee9e6ea6f11b52955a) dapat dibaca tanpa login. DuckDB 2.0.1 mengembalikan jumlah per media seperti tabel di atas dari `hf://datasets/Falzz/jejak-liputan-indonesia/jejak_liputan.parquet`. Metadata LFS revisi tersebut, unduhan revisi tetap pada bagian sebelumnya, dan berkas lokal memiliki SHA-256 yang sama.
+
+```text
+61bfbe612a654fc3b21250be0bda6b2b86addc59381cbdbf34efcf4bea1ce283
+```
+
+[Metadata Kaggle](https://www.kaggle.com/api/v1/datasets/view/azizainunnajib/indonesia-news) dan kartu dataset Hugging Face mencantumkan CC BY-NC 4.0. Pertahankan atribusi dan catatan perubahan. Periksa hak atas isi artikel serta risiko data pribadi sebelum membagikan teks lengkap.
+
+**Batas bukti skala.** Sumber mentah berukuran 2.162.503.032 byte dan Parquet bersih lokal 639.603.850 byte. Rilis publik hanya 26.035.873 byte dengan 848.028 artikel. Tautan ini sendiri belum memenuhi ambang [rubrik skala data](../README.md#penilaian). Konfirmasikan penerimaan bukti sumber dan pipeline dengan dosen atau pilih data yang memenuhi ambang dan boleh dipublikasikan.

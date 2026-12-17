@@ -6,6 +6,10 @@
 
 **Produk** Dashboard perbandingan liputan CNN Indonesia dan Tempo, 2014–2020
 
+## Penyesuaian untuk rilis
+
+Proposal ini mencatat rancangan awal dan kueri lokal. Pada rilis, pemrosesan kata kunci dilakukan secara offline. Pengguna memilih hasil yang sudah tersimpan di Parquet. Analitik lanjutan dan evaluasinya masih perlu ditetapkan.
+
 ## 1. Masalah, pengguna, dan manfaat
 
 Seorang peneliti media ingin mengetahui kapan suatu isu mendapat porsi liputan lebih besar di dua media. Membandingkan jumlah judul saja bisa menyesatkan. Dalam arsip bersih, Tempo memiliki 515.584 artikel dan CNN Indonesia 332.444 artikel. Media dengan arsip lebih besar bisa memiliki lebih banyak judul tentang isu yang sama sekalipun porsinya lebih kecil.
@@ -32,16 +36,16 @@ flowchart TD
     A["Tiga CSV Indonesia News"] --> B["Pembersihan dan audit Tugas 1"]
     B --> C["Parquet bersih"]
     C --> D["PyArrow memilih kolom dan membentuk bulan UTC"]
-    D --> E["Parquet ringkas untuk deployment"]
+    D --> E["Parquet olahan di HuggingFace Datasets"]
     F["Filter pengguna di Streamlit"] --> G{"Hasil filter ada di cache?"}
     G -->|Belum| H["DuckDB menghitung agregat atau mengambil judul"]
-    E --> H
+    E -->|hf://| H
     H --> I["Simpan hasil terbatas di cache"]
     I --> J["Kartu, grafik Plotly, dan tabel"]
     G -->|Ada| J
 ```
 
-Tahap persiapan berjalan sebelum deployment. Docker di Hugging Face Spaces menjalankan Streamlit dengan Parquet ringkas yang disiapkan untuk rilis. Aplikasi membaca berkas itu dari jalur data aplikasi sehingga tidak bergantung pada folder Tugas 1 di laptop anggota.
+Tahap persiapan berjalan sebelum deployment. Target rilis menggunakan Streamlit Community Cloud dan DuckDB yang membaca Parquet dari HuggingFace Datasets melalui `hf://`. Untuk menghemat memori, aplikasi hanya menyimpan hasil ringkas. Docker digunakan untuk pengujian lokal.
 
 ## 4. Pemrosesan, metrik, dan caching
 
@@ -65,9 +69,11 @@ Tahap persiapan berjalan sebelum deployment. Docker di Hugging Face Spaces menja
 
 ## 6. Pembagian tanggung jawab
 
+[Peran tim](../identitas.md) mencakup Data Backend dan Repo & Deploy Maintainer untuk Naufal serta Aplikasi Frontend untuk Hanisah.
+
 | Anggota | Phase 1 | Phase 2 | Phase 3 dan final |
 |---|---|---|---|
 | Naufal Zainul Zaki | Mendokumentasikan sumber, skala, dan arsitektur | Menyiapkan Parquet ringkas, kueri DuckDB, dan validasi jumlah | Mengintegrasikan Docker, menguji deployment, dan mendemonstrasikan pipeline |
 | Hanisah Aufa Khalidah | Merumuskan kebutuhan pengguna, metrik, dan rancangan layar | Menyiapkan contoh filter dan memeriksa hasil agregasi | Membangun antarmuka Streamlit dan grafik Plotly, menguji alur pengguna, dan mendemonstrasikan dashboard |
 
-Kedua anggota meninjau definisi metrik, mencoba prototipe di Spaces, serta menyelesaikan README dan video demo bersama.
+Kedua anggota meninjau definisi metrik, mencoba prototipe di Streamlit Community Cloud, serta menyelesaikan README dan video demo bersama.

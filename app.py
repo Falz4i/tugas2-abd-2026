@@ -1,145 +1,388 @@
-import duckdb
-import polars as pl
-import plotly.express as px
+"""Jejak Liputan Indonesia — eksplorasi arsip bulanan dalam UTC."""
+
+import csv
+import io
+import itertools
+from datetime import date
+from statistics import median
+
 import plotly.graph_objects as go
 import streamlit as st
 
-# Konfigurasi Halaman Streamlit
-st.set_page_config(
-    page_title="Big Data Analytics Dashboard",
-    page_icon="📊",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+from src.queries import DATASET, MEDIA, monthly_summary, sample_titles
 
-st.title("📊 Dashboard Analitik Big Data Indonesia")
-st.markdown("Produk Data Interaktif — Tugas 2 Kuliah Analisis Big Data")
+st.set_page_config(page_title="Jejak Liputan Indonesia", page_icon="🗞️", layout="wide")
 
-# --- Caching Data Pipeline dengan DuckDB ---
-@st.cache_data
-def load_and_aggregate_data():
-    con = duckdb.connect()
+NAMES = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+]
+MONTHS = [
+    date(y, m, 1)
+    for y in range(2014, 2021)
+    for m in range(1, 13)
+    if date(2014, 8, 1) <= date(y, m, 1) <= date(2020, 5, 1)
+]
+COLORS = {"CNN Indonesia": "#00756D", "Tempo": "#B74824"}
+INK = "#162F39"
 
-    # Query contoh menggunakan DuckDB in-memory / Parquet reader
-    # Mahasiswa mengganti path ini dengan dataset tim masing-masing
-    sql_query = """
-        SELECT
-            'Wilayah ' || (range % 5 + 1) AS wilayah,
-            range AS id,
-            DATE '2026-01-01' + INTERVAL (range % 365) DAYS AS tanggal,
-            ROUND(20.0 + (range % 15) * 1.1 + (range % 3), 2) AS nilai_metrik,
-            CASE WHEN range % 7 = 0 THEN 'Kategori A'
-                 WHEN range % 7 IN (1, 2) THEN 'Kategori B'
-                 ELSE 'Kategori C' END AS kategori
-        FROM range(50000);
+
+def label(d):
+    return f"{NAMES[d.month - 1]} {d.year}"
+
+
+def num(n):
+    return f"{n:,.0f}".replace(",", ".")
+
+
+def pct(n):
+    return f"{n:.1f}%".replace(".", ",")
+
+
+def reset():
+    st.session_state.update(media=list(MEDIA), start=MONTHS[0], end=MONTHS[-1])
+
+
+def draw(fig, title, x, y, height=320):
+    fig.update_layout(
+        title={"text": title, "font": {"size": 16, "color": INK}, "x": 0},
+        height=height,
+        margin={"l": 12, "r": 14, "t": 88, "b": 15},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": INK, "size": 12},
+        separators=",.",
+        legend={"orientation": "h", "y": 1.01, "yanchor": "bottom", "x": 0},
+        hoverlabel={"bgcolor": "white", "font_color": INK},
+    )
+    fig.update_xaxes(title=x, showgrid=False, automargin=True)
+    fig.update_yaxes(
+        title=y, gridcolor="#DFE8E6", automargin=True, zerolinecolor="#98ADA9"
+    )
+    st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
+
+
+st.markdown(
     """
-    try:
-        df_hasil = con.sql(sql_query).pl()
-    except (AttributeError, Exception):
-        df_hasil = pl.from_arrow(con.execute(sql_query).arrow())
-    return df_hasil
-
-df = load_and_aggregate_data()
-
-# --- Sidebar Filters ---
-st.sidebar.header("🔍 Filter Analisis")
-
-daftar_wilayah = sorted(df["wilayah"].unique().to_list())
-wilayah_terpilih = st.sidebar.multiselect(
-    "Pilih Wilayah:",
-    options=daftar_wilayah,
-    default=daftar_wilayah[:3]
+<style>
+.block-container{max-width:1380px;padding-top:3.6rem}
+[data-testid="stMetric"]{background:white;border:1px solid #DCE6E4;
+border-radius:12px;padding:14px 18px}
+[data-testid="stMetricValue"]{font-weight:650;font-variant-numeric:tabular-nums}
+.kicker{color:#006B65;font-size:.76rem;font-weight:700;letter-spacing:.15em}
+h1{font-family:Georgia,serif;letter-spacing:-.035em}
+[data-testid="stSidebar"] h2{font-size:1.3rem}
+</style>""",
+    unsafe_allow_html=True,
 )
 
-daftar_kategori = sorted(df["kategori"].unique().to_list())
-kategori_terpilih = st.sidebar.multiselect(
-    "Pilih Kategori:",
-    options=daftar_kategori,
-    default=daftar_kategori
+if "media" not in st.session_state:
+    reset()
+
+with st.sidebar:
+    st.markdown('<div class="kicker">JEJAK / ARSIP</div>', unsafe_allow_html=True)
+    st.header("Filter liputan")
+    media = st.multiselect("Media", MEDIA, key="media")
+    start = st.selectbox(
+        "Bulan awal", MONTHS, index=None, format_func=label, key="start"
+    )
+    end = st.selectbox("Bulan akhir", MONTHS, index=None, format_func=label, key="end")
+    st.button("Atur ulang filter", on_click=reset, width="stretch")
+    st.divider()
+    st.caption("SUMBER DATA")
+    st.markdown(
+        "[Indonesia News · Kaggle](https://www.kaggle.com/datasets/azizainunnajib/indonesia-news)"
+    )
+    st.caption(
+        "Agustus 2014 hingga Mei 2020 · UTC. Cakupan 2014 dan 2020 hanya sebagian."
+    )
+
+st.markdown(
+    '<div class="kicker">ANALISIS MEDIA &nbsp; / &nbsp; INDONESIA</div>',
+    unsafe_allow_html=True,
 )
+st.title("Jejak Liputan Indonesia")
+st.write("Bandingkan jumlah artikel yang tercatat dalam arsip CNN Indonesia dan Tempo.")
+if not media or start > end:
+    st.warning(
+        "Pilih setidaknya satu media."
+        if not media
+        else "Bulan awal harus sama atau lebih awal dari bulan akhir."
+    )
+    st.stop()
+if not DATASET.is_file():
+    st.info(
+        "Arsip lokal belum tersedia. Jalankan perintah berikut dari folder proyek, lalu muat ulang halaman."
+    )
+    st.code("python -m src.prepare_data", language="bash")
+    st.stop()
 
-# Filter Dataframe menggunakan Polars
-df_terfilter = df.filter(
-    (pl.col("wilayah").is_in(wilayah_terpilih)) &
-    (pl.col("kategori").is_in(kategori_terpilih))
+months = [m for m in MONTHS if start <= m <= end]
+# Backend menyimpan hasil agregasi dan cuplikan dalam @st.cache_data.
+summary = monthly_summary(start, end, media)
+values = {(r["source"], r["month"]): r["total"] or None for r in summary.to_dicts()}
+series = {s: [values[s, m] for m in months] for s in media}
+totals = {s: sum(v for v in seq if v) for s, seq in series.items()}
+total = sum(totals.values())
+if not total:
+    st.info("Tidak ada arsip pada pilihan ini. Coba media lain atau perluas periode.")
+    st.stop()
+
+active = [s for s in media if totals[s]]
+missing = sum(v is None for seq in series.values() for v in seq)
+full = [m for m in months if all(values[s, m] for s in media)]
+peak, who, when = max((v, s, m) for (s, m), v in values.items() if v)
+st.caption(
+    f"{label(start)} – {label(end)}  ·  {len(months)} bulan kalender  ·  Waktu UTC"
 )
+cols = st.columns(4)
+cols[0].metric("Artikel tercatat", num(total))
+for col, s in zip(cols[1:3], MEDIA):
+    col.metric(
+        s,
+        num(totals[s]) if totals.get(s) else "—",
+        help="Tidak dipilih atau tidak ada arsip."
+        if not totals.get(s)
+        else "Jumlah artikel dalam periode pilihan.",
+    )
+cols[3].metric(
+    "Bulan teramati*",
+    f"{len(full)} / {len(months)}",
+    help="Ada rekaman untuk setiap media pilihan. Cakupan harian bisa berbeda.",
+)
+st.caption(
+    "*Dihitung bila setiap media pilihan memiliki rekaman pada bulan itu. Sebagian hari mungkin tidak tercakup."
+)
+if missing:
+    st.info(
+        f"Ada {missing} kombinasi media dan bulan tanpa arsip. Celah grafik tidak berarti nol publikasi."
+    )
 
-# --- KPI Metric Cards ---
-col1, col2, col3, col4 = st.columns(4)
+trend, comparison, archive = st.tabs(
+    ["Tren bulanan", "Perbandingan media", "Telusuri arsip"]
+)
+ticks = [label(m) for m in months]
+with trend:
+    with st.container(border=True):
+        fig = go.Figure()
+        for s in active:
+            fig.add_scatter(
+                x=ticks,
+                y=series[s],
+                name=s,
+                mode="lines+markers",
+                marker_size=5,
+                line={"color": COLORS[s], "width": 2.5},
+                connectgaps=False,
+                hovertemplate="%{x} · %{y:,.0f} artikel<extra>%{fullData.name}</extra>",
+            )
+        fig.update_layout(hovermode="x unified")
+        fig.update_xaxes(
+            type="category",
+            tickmode="array",
+            tickvals=ticks[:: max(1, (len(ticks) + 7) // 8)],
+        )
+        fig.update_yaxes(rangemode="tozero")
+        draw(fig, "Volume liputan per bulan", "Bulan terbit", "Artikel", 370)
+        st.write(
+            f"**Puncak bulanan.** {who} mencatat {num(peak)} artikel pada {label(when)}, "
+            "jumlah tertinggi untuk satu media dalam pilihan ini."
+        )
+    with st.container(border=True):
+        focus = st.radio("Media pada peta kalender", active, horizontal=True)
+        years = sorted({m.year for m in months})
+        matrix = [
+            [values.get((focus, date(y, i, 1))) for i in range(1, 13)] for y in years
+        ]
+        fig = go.Figure(
+            go.Heatmap(
+                z=matrix,
+                x=NAMES,
+                y=list(map(str, years)),
+                zmin=0,
+                colorscale=["#E3F2ED", COLORS[focus]],
+                xgap=3,
+                ygap=3,
+                hoverongaps=False,
+                colorbar={"thickness": 10, "len": 0.8},
+                hovertemplate="%{x} %{y} · %{z:,.0f} artikel<extra></extra>",
+            )
+        )
+        fig.update_yaxes(type="category", autorange="reversed")
+        draw(
+            fig,
+            f"Kalender liputan · {focus}",
+            "Bulan",
+            "Tahun",
+            max(235, 160 + len(years) * 30),
+        )
+        observed = [v for v in series[focus] if v]
+        st.write(
+            f"**Cakupan {focus}.** Ada arsip pada {len(observed)} dari {len(months)} bulan pilihan. "
+            f"Median volumenya {num(median(observed))} artikel per bulan teramati. "
+            "Kotak kosong berada di luar pilihan atau tanpa rekaman."
+        )
+    with st.container(border=True):
+        fig = go.Figure()
+        changes = []
+        for s in active:
+            seq = series[s]
+            diff = [b - a if a and b else None for a, b in itertools.pairwise(seq)]
+            changes.extend(
+                (abs(d), d, s, m) for d, m in zip(diff, months[1:]) if d is not None
+            )
+            fig.add_bar(x=ticks[1:], y=diff, name=s, marker_color=COLORS[s])
+        if changes:
+            fig.update_xaxes(
+                tickmode="array", tickvals=ticks[1 :: max(1, (len(ticks) + 7) // 8)]
+            )
+            draw(
+                fig,
+                "Perubahan dari bulan sebelumnya",
+                "Bulan terbit",
+                "Selisih artikel",
+            )
+            size, delta, s, m = max(changes)
+            direction = "bertambah" if delta > 0 else "berkurang"
+            st.write(
+                f"**Perubahan terbesar.** Pada {label(m)}, volume {s} {direction} {num(size)} artikel "
+                "dibanding bulan sebelumnya."
+                if size
+                else "Volume pada seluruh pasangan bulan teramati tetap."
+            )
+            st.caption(
+                "Hanya dua bulan berurutan dengan arsip yang dibandingkan. Panjang bulan dan cakupan hari dapat berbeda."
+            )
+        else:
+            st.info(
+                "Perubahan memerlukan dua bulan berurutan dengan arsip pada media yang sama."
+            )
 
-total_baris = df_terfilter.shape[0]
-rata_metrik = df_terfilter["nilai_metrik"].mean() if total_baris > 0 else 0.0
-maks_metrik = df_terfilter["nilai_metrik"].max() if total_baris > 0 else 0.0
-jumlah_wilayah = len(wilayah_terpilih)
 
-col1.metric("Total Data Terfilter", f"{total_baris:,}")
-col2.metric("Rata-rata Metrik", f"{rata_metrik:.2f}")
-col3.metric("Nilai Maksimum", f"{maks_metrik:.2f}")
-col4.metric("Wilayah Aktif", f"{jumlah_wilayah}")
-
-# --- Tab Layout ---
-tab1, tab2, tab3 = st.tabs(["📈 Analisis Temporal", "📊 Distribusi & Komposisi", "📋 Tabel Data"])
-
-with tab1:
-    st.subheader("Tren Waktu dan Rata-rata Bergerak")
-    if total_baris > 0:
-        # Agregasi Polars per tanggal
-        df_tren = (
-            df_terfilter
-            .group_by("tanggal")
-            .agg(
-                [
-                    pl.col("nilai_metrik").mean().round(2).alias("rata_nilai"),
-                    pl.len().alias("volume")
+with comparison:
+    with st.container(border=True):
+        fig = go.Figure(
+            go.Bar(
+                x=active,
+                y=[totals[s] for s in active],
+                marker_color=[COLORS[s] for s in active],
+                text=[num(totals[s]) for s in active],
+                textposition="auto",
+                width=0.5,
+            )
+        )
+        draw(fig, "Jumlah artikel dalam arsip", "Media", "Artikel")
+        leader = max(active, key=totals.get)
+        st.write(
+            f"**Komposisi arsip.** {leader} menyumbang {num(totals[leader])} dari {num(total)} artikel "
+            f"({pct(100 * totals[leader] / total)}) pada pilihan ini. Panjang cakupan tiap media dapat berbeda."
+        )
+    with st.container(border=True):
+        fig = go.Figure()
+        for s in active:
+            fig.add_box(
+                y=[v for v in series[s] if v],
+                name=s,
+                marker_color=COLORS[s],
+                showlegend=False,
+                boxpoints="all",
+                jitter=0.25,
+            )
+        draw(fig, "Sebaran volume bulanan", "Media", "Artikel per bulan")
+        detail = " · ".join(
+            f"{s} {num(min(seq))}–{num(max(seq))}"
+            for s in active
+            for seq in [[v for v in series[s] if v]]
+        )
+        st.write(
+            f"**Rentang bulanan.** {detail} artikel. Setiap titik mewakili satu bulan yang memiliki rekaman."
+        )
+    with st.container(border=True):
+        if len(media) == 2 and full:
+            fig = go.Figure()
+            for s in media:
+                shares = [
+                    100 * values[s, m] / sum(values[t, m] for t in media)
+                    if m in full
+                    else None
+                    for m in months
                 ]
+                fig.add_bar(
+                    x=ticks,
+                    y=shares,
+                    name=s,
+                    marker_color=COLORS[s],
+                    hovertemplate="%{x} · %{y:.1f}%<extra>%{fullData.name}</extra>",
+                )
+            fig.update_layout(barmode="stack")
+            fig.update_yaxes(range=[0, 100])
+            fig.update_xaxes(
+                tickmode="array", tickvals=ticks[:: max(1, (len(ticks) + 7) // 8)]
             )
-            .sort("tanggal")
-            .with_columns(
-                pl.col("rata_nilai").rolling_mean(window_size=7).round(2).alias("ma_7d")
+            draw(fig, "Porsi artikel pada bulan bersama", "Bulan terbit", "Porsi (%)")
+            a, b = MEDIA
+            wins = sum(values[a, m] > values[b, m] for m in full)
+            ties = sum(values[a, m] == values[b, m] for m in full)
+            st.write(
+                f"**Perbandingan setara waktu.** Dari {len(full)} bulan dengan rekaman kedua media, "
+                f"CNN Indonesia memiliki lebih banyak artikel pada {wins} bulan dan Tempo pada "
+                f"{len(full) - wins - ties} bulan. Jumlahnya sama pada {ties} bulan."
             )
-            .to_pandas()
-        )
+            st.caption(
+                "Porsi dihitung dari gabungan artikel kedua media per bulan. Cakupan hari dalam bulan dapat berbeda."
+            )
+        else:
+            st.info(
+                "Pilih kedua media dan periode dengan arsip yang beririsan untuk membandingkan porsi."
+            )
+with archive:
+    st.subheader("Cuplikan judul")
+    chosen = st.selectbox(
+        "Bulan cuplikan",
+        [m for m in reversed(months) if any(values[s, m] for s in active)],
+        format_func=label,
+    )
+    titles = sample_titles(chosen, chosen, active)
+    st.caption("Maksimal 100 judul terbaru dalam bulan pilihan. Waktu dalam UTC.")
+    st.dataframe(
+        titles.rename(
+            {"published_at": "Terbit (UTC)", "source": "Media", "title": "Judul"}
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.subheader("Ringkasan seluruh periode")
+    export = [
+        {"Bulan": m.isoformat()[:7], "Media": s, "Artikel": values[s, m]}
+        for m in months
+        for s in media
+    ]
+    st.dataframe(export, hide_index=True, width="stretch", height=230)
 
-        fig_tren = go.Figure()
-        fig_tren.add_trace(
-            go.Scatter(
-                x=df_tren["tanggal"],
-                y=df_tren["rata_nilai"],
-                mode="lines",
-                name="Nilai Harian",
-                line=dict(color="#93c5fd", width=1)
-            )
-        )
-        fig_tren.add_trace(
-            go.Scatter(
-                x=df_tren["tanggal"],
-                y=df_tren["ma_7d"],
-                mode="lines",
-                name="Tren 7 Hari (MA)",
-                line=dict(color="#1d4ed8", width=2.5)
-            )
-        )
-        fig_tren.update_layout(
-            template="plotly_white",
-            hovermode="x unified",
-            xaxis=dict(rangeslider=dict(visible=True))
-        )
-        st.plotly_chart(fig_tren, width="stretch")
-    else:
-        st.warning("Tidak ada data yang cocok dengan kombinasi filter terpilih.")
-
-with tab2:
-    st.subheader("Distribusi Nilai Berdasarkan Kategori")
-    if total_baris > 0:
-        fig_box = px.box(
-            df_terfilter.to_pandas(),
-            x="kategori",
-            y="nilai_metrik",
-            color="wilayah",
-            template="plotly_white"
-        )
-        st.plotly_chart(fig_box, width="stretch")
-
-with tab3:
-    st.subheader("Cuplikan Data Terstruktur")
-    st.dataframe(df_terfilter.head(100).to_pandas(), width="stretch")
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=list(export[0]))
+    writer.writeheader()
+    writer.writerows(export)
+    st.download_button(
+        "Unduh ringkasan CSV",
+        output.getvalue().encode("utf-8-sig"),
+        file_name=f"liputan_{start:%Y-%m}_{end:%Y-%m}.csv",
+        mime="text/csv",
+    )
+    st.caption(
+        "Sel kosong pada CSV menandai bulan tanpa rekaman. Filter bulan cuplikan hanya berlaku untuk tabel judul."
+    )
+st.divider()
+st.caption(
+    "Jejak Liputan Indonesia  ·  Arsip Indonesia News oleh azizainunnajib  ·  CC BY-NC 4.0  ·  Satu artikel dapat memuat revisi dari berita sebelumnya."
+)

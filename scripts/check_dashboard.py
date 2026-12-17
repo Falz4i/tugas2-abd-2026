@@ -21,7 +21,14 @@ def check():
         assert any("Sumber analisis" in c.value and "Hugging Face" in c.value
                    for c in app.caption), [e.value for e in app.info]
         if view == "Prediksi harian":
-            assert len([c for c in app.caption if "RMSE" in c.value]) == 2
+            expected = {
+                "MAE model": ["21,95", "20,96"],
+                "MAE pembanding": ["25,87", "27,50"],
+                "RMSE model": ["31,72", "27,86"],
+            }
+            for label, values in expected.items():
+                actual = [m.value for m in app.metric if m.label == label]
+                assert actual == values, (label, actual, values)
         else:
             assert len(app.dataframe[-1].value) == (26 if view == "Kategori" else 30)
         print(view, "OK")

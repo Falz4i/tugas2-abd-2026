@@ -37,3 +37,7 @@ Streamlit Community Cloud memakai branch main, app.py dan requirements.txt secar
 Pada 18 Desember 2026, [Jejak Liputan Indonesia](https://jejak-liputan-indonesia.streamlit.app/) berhasil dijalankan dari `Falz4i/tugas2-abd-2026`, branch `main`, berkas `app.py` dan Python 3.12 tanpa menambahkan secrets. Opsi akses publik aktif. Pemeriksaan dilakukan melalui browser pemilik aplikasi.
 
 Dengan filter bawaan, aplikasi membaca 848.028 artikel dari Hugging Face. Tabel kategori dan pasangan judul tampil. Grafik prediksi menampilkan 151 hari uji per media. CNN Indonesia mencatat MAE 21,95 dan RMSE 31,72. Tempo mencatat MAE 20,96 dan RMSE 27,86. Nilai sesuai dengan [evaluasi lokal](forecast.md) setelah pembulatan.
+
+## Uji regresi setelah PR #9–11
+
+Pada 18 Desember 2026, image yang dibangun dari aplikasi di `1fd88e8` dengan skrip uji yang diperbarui mencapai status `healthy`. AppTest memeriksa ketiga pilihan analisis menggunakan data Hugging Face tanpa Parquet lokal. Pada rentang bawaan, skrip membaca kartu metrik prediksi sesuai urutan CNN Indonesia dan Tempo. Pemeriksaan mencakup MAE model (21,95 dan 20,96), MAE pembanding (25,87 dan 27,50), serta RMSE model (31,72 dan 27,86). Jika versi data atau model berubah, verifikasi kembali angka acuan terhadap hasil evaluasi sebelum memperbarui tes.

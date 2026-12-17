@@ -4,7 +4,7 @@
 
 Bagaimana volume berita CNN Indonesia dan Tempo berubah dari bulan ke bulan? Dashboard ini membantu mahasiswa jurnalistik dan peneliti media membandingkan **848.028 artikel** dalam arsip 4 Agustus 2014–31 Mei 2020 (UTC), menelusuri judul yang mirip, dan menilai prediksi jumlah artikel esok hari.
 
-Untuk mencoba, pilih kedua media dan batasi periode ke **April 2016**. Buka *Perbandingan media*, lalu bandingkan hasilnya dengan [catatan cakupan arsip](data/README.md). Gunakan **Atur ulang filter** sebelum memeriksa temuan berikut.
+Untuk mencoba, pilih kedua media dan batasi periode ke **April 2016**. Buka tab *Perbandingan*, lalu bandingkan hasilnya dengan [catatan cakupan arsip](data/README.md). Gunakan **Atur ulang filter** sebelum memeriksa temuan berikut.
 
 ## Insight Utama
 
@@ -14,8 +14,8 @@ Angka berikut memakai kedua media dan seluruh rentang waktu bawaan. Satu artikel
 2. **Lonjakan terbesar terjadi pada batas awal arsip Tempo.** Grafik *Perubahan dari bulan sebelumnya* menunjukkan kenaikan 5.769 artikel pada Januari 2015. Desember 2014 hanya mencakup 31 Desember dengan 37 artikel, sedangkan Januari mencakup 5.806 artikel. Perbandingan ini tidak cukup untuk menyimpulkan perubahan kebijakan redaksi.
 3. **Puncak kedua media terpaut satu bulan.** Grafik *Volume liputan per bulan* menunjukkan puncak Tempo pada Maret 2020 dengan 10.748 artikel dan CNN Indonesia pada April 2020 dengan 6.403 artikel. Data 2020 berakhir pada Mei sehingga perbandingan tahunan penuh tidak tersedia.
 4. **Median volume bulanan kedua media berbeda 2.857 artikel.** Pada *Kalender liputan*, median Tempo mencapai 7.935 artikel dari 66 bulan teramati. Median CNN Indonesia mencapai 5.078 artikel dari 67 bulan. Bulan tanpa rekaman tidak dimasukkan sebagai nol.
-5. **Jumlah dan porsi olahraga memberi urutan berbeda.** Di *Analisis lanjutan → Kategori*, Tempo memiliki lebih banyak artikel olahraga (68.648) daripada CNN Indonesia (52.448). Namun, olahraga mengambil porsi lebih besar di CNN Indonesia (15,78% dibanding 13,31%). Penyebut mencakup semua artikel tiap media, termasuk yang belum terpetakan.
-6. **Prediksi harian mengurangi galat dibanding memakai volume minggu lalu.** Di *Analisis lanjutan → Prediksi harian*, kedua model diuji pada 151 hari per media, 1 Januari–30 Mei 2020. Penurunan rata-rata galat absolut (MAE) terbesar terjadi pada Tempo.
+5. **Jumlah dan porsi olahraga memberi urutan berbeda.** Di *Analisis → Kategori*, Tempo memiliki lebih banyak artikel olahraga (68.648) daripada CNN Indonesia (52.448). Namun, olahraga mengambil porsi lebih besar di CNN Indonesia (15,78% dibanding 13,31%). Penyebut mencakup semua artikel tiap media, termasuk yang belum terpetakan.
+6. **Prediksi harian mengurangi galat dibanding memakai volume minggu lalu.** Di *Analisis → Prediksi harian*, kedua model diuji pada 151 hari per media, 1 Januari–30 Mei 2020. Penurunan rata-rata galat absolut (MAE) terbesar terjadi pada Tempo.
 
 | Media | Model pilihan validasi 2019 | MAE minggu lalu | MAE model | RMSE model | Penurunan MAE |
 |---|---|---:|---:|---:|---:|

@@ -1,274 +1,112 @@
 # Jejak Liputan Indonesia
 
-Dashboard perbandingan liputan CNN Indonesia dan Tempo pada 2014–2020 untuk Tugas 2 Analisis Big Data. [Arsitektur](docs/architecture.md) · [Sumber dan persiapan data](data/README.md)
+[**Buka dashboard**](https://jejak-liputan-indonesia.streamlit.app/) · [Dataset Hugging Face](https://huggingface.co/datasets/Falzz/jejak-liputan-indonesia) · [Evaluasi model](docs/forecast.md) · [Pengujian Docker](docs/docker-test.md)
 
-**Sumber dashboard.** DuckDB membaca arsip dari Hugging Face melalui `hf://` dan memakai salinan lokal jika sumber daring tidak dapat dijangkau. Menu Analisis lanjutan menyediakan kategori, judul serupa dan [evaluasi prediksi harian](docs/forecast.md) jika berkas terkait tersedia. Lihat [prosedur dan verifikasi rilis v2](data/README.md#rilis-v2).
+Bagaimana volume berita CNN Indonesia dan Tempo berubah dari bulan ke bulan? Dashboard ini membantu mahasiswa jurnalistik dan peneliti media membandingkan **848.028 artikel** dalam arsip 4 Agustus 2014–31 Mei 2020 (UTC), menelusuri judul yang mirip, dan menilai prediksi jumlah artikel esok hari.
 
----
-
-## Informasi Umum
-
-| Parameter | Keterangan |
-|-----------|------------|
-| **Tipe Tugas** | Kelompok (2–3 Mahasiswa) |
-| **Diumumkan** | Pertemuan 8 (Phase 1); repositori dibagikan Pertemuan 9 |
-| **Platform Pengumpulan** | GitHub (fork dari [`UMM-GURU/tugas2-abd-2026`](https://github.com/UMM-GURU/tugas2-abd-2026)) & Streamlit Community Cloud |
-| **Bobot Penilaian** | 30% dari Nilai Akhir Mata Kuliah (Sub-CPMK 3 dan 4) |
-| **Deadline Final** | Minggu 14 |
-
----
-
-## Jenis Data
-
-- Data **tabular** (CSV/Parquet), minimal >1 juta baris atau >500 MB, dengan kolom waktu dan kategori/wilayah.
-- Data **teks** (ulasan, tweet, berita) boleh, asalkan tiap baris punya metadata (waktu, kategori/wilayah) dan dihitung per dokumen.
-- Pemrosesan NLP (sentimen, topik, kata kunci) dilakukan **offline**; dashboard hanya membaca hasilnya dalam Parquet.
-- Korpus teks murni tanpa metadata **tidak diterima**.
-
----
-
-## Tahapan Milestone Pengerjaan (Incremental Milestones)
-
-| Fase | Diberikan | Target Check-in | Deliverable Utama |
-|------|:---------:|:---------------:|-------------------|
-| **Phase 1: Pitch dan Architecture** | Pertemuan 8 | Pertemuan 10 | Pembentukan tim, fork repositori dan pengisian `identitas.md`, pengajuan proposal topik dan skema arsitektur data di `docs/architecture.md`. |
-| **Phase 2: Data Pipeline dan Query Engine** | Pertemuan 10 | Pertemuan 11 | Integrasi DuckDB/Polars backend, skrip ekstraksi data dan caching efisien siap dihubungkan ke Streamlit. |
-| **Phase 3: Streamlit UI dan Deploy** | Pertemuan 11 | Pertemuan 12 | Prototype dashboard live di Streamlit Community Cloud, CI hijau di GitHub Actions, pengujian interaktivitas widget dan chart Plotly. |
-| **Final Release dan Presentasi** | Pertemuan 12 | Minggu 14 | Final deployment production, video demo 3–5 menit, penyelesaian laporan `README.md`. Presentasi tim bergiliran mulai Minggu 12/13, selesai paling lambat Minggu 14. |
-
----
-
-## Persiapan GitHub
-
-### 1. Fork Repositori Tugas (oleh satu anggota)
-
-Anggota yang berperan **Repo & Deploy Maintainer** melakukan fork repositori berikut ke akun GitHub-nya. Di repo milik akun pribadi, hanya pemilik yang bisa mengatur *Settings* (branch protection, GitHub Actions), jadi pemilik fork sebaiknya sekaligus Maintainer:
-
-https://github.com/UMM-GURU/tugas2-abd-2026
-
-1. Login ke GitHub dan buka repositori di atas.
-2. Klik tombol **Fork** di pojok kanan atas.
-3. Hasil fork akan berada di `https://github.com/Falz4i/tugas2-abd-2026`.
-
-### 2. Tambahkan Anggota Lain sebagai Collaborator
-
-Pada repositori hasil fork, buka **Settings → Collaborators → Add people**, lalu undang akun GitHub anggota lain. Setiap anggota wajib menerima undangan tersebut agar dapat melakukan push.
-
-### 3. Clone Repositori
-
-Setiap anggota melakukan clone repositori hasil fork milik ketua:
-
-```bash
-git clone https://github.com/Falz4i/tugas2-abd-2026.git
-cd tugas2-abd-2026
-```
-
-### 4. Isi `identitas.md`
-
-Isi nama, NIM, dan akun GitHub seluruh anggota pada file [`identitas.md`](identitas.md), lalu commit dan push sebagai commit pertama kelompok:
-
-```bash
-git add identitas.md
-git commit -m "Isi identitas kelompok"
-git push origin main
-```
-
-Kontribusi setiap anggota dinilai dari riwayat commit, jadi pastikan akun GitHub yang dicantumkan sama dengan akun yang digunakan untuk commit.
-
----
-
-## Anggota Kelompok dan Peran
-
-Identitas lengkap (nama, NIM, akun GitHub, peran) dicantumkan di [`identitas.md`](identitas.md). Setiap anggota memegang **satu peran**, dan peran itulah dasar nilai perorangan (lihat [Penilaian](#penilaian)).
-
-| No | Nama | Peran | Wilayah Kerja Utama |
-|:--:|------|-------|---------------------|
-| 1 | Naufal Zainul Zaki | **Data Backend** | `src/`, `tests/`, `data/README.md`, dataset di HuggingFace Datasets |
-| 2 | Hanisah Aufa Khalidah | **Aplikasi Frontend** | `app.py`, `pages/` (jika ada), `.streamlit/config.toml` |
-| 3 | Naufal Zainul Zaki | **Repo & Deploy Maintainer** | `.github/`, `Dockerfile`, `requirements.txt`, `README.md`, pengaturan repo dan Streamlit Community Cloud |
-
-Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
-
----
-
-## Tautan Produk Data
-
-- **Live Dashboard (Streamlit Community Cloud):** [Jejak Liputan Indonesia](https://jejak-liputan-indonesia.streamlit.app/)
-- **Dataset Olahan (HuggingFace Datasets):** `https://huggingface.co/datasets/Falzz/jejak-liputan-indonesia`
-- **Video Demo (3–5 Menit):** Belum tersedia
-
----
-
-## Pemantauan dashboard
-
-[Workflow Jaga Dashboard Tetap Aktif](https://github.com/Falz4i/tugas2-abd-2026/actions/workflows/jaga_app_aktif.yml) membuka dashboard publik dengan Chromium setiap enam jam dari branch `main`. Jadwal `17 */6 * * *` setara dengan pukul 01.17, 07.17, 13.17 dan 19.17 WIB. Waktu mulai aktual bergantung pada antrean GitHub.
-
-Variabel repositori `STREAMLIT_URL` berisi `https://jejak-liputan-indonesia.streamlit.app/`. Untuk memeriksa ulang, buka workflow, pilih **Run workflow**, gunakan branch `main`, lalu periksa langkah **Buka dashboard**. [Uji manual 18 Desember 2026](https://github.com/Falz4i/tugas2-abd-2026/actions/runs/50129950862) berhasil pada versi awal di commit `077a95d`.
-
-Skrip pemeriksaan lanjutan menguji simulasi lokal sebelum membuka dashboard publik. Jika tombol bangun muncul, skrip menekannya dan menunggu hingga 180 detik. Pemeriksaan membutuhkan judul, sumber Hugging Face, angka 848.028 artikel pada filter bawaan, serta grafik yang terlihat. Saat memperbarui jumlah artikel atau domain, sesuaikan juga pemeriksaan dan simulasinya. Periksa log dan artefak `gagal-bangun` jika tersedia. Tangkapan layar kegagalan disimpan tujuh hari.
-
-Kunjungan berkala membantu mengurangi risiko aplikasi tidur. Gangguan server atau data tetap memerlukan pemeriksaan manual. Lihat [panduan langkah 8](docs/tutorial_deploy.md) untuk pemecahan masalah.
-
-## Prasyarat dan Menjalankan Dashboard Secara Lokal
-
-### 1. Menjalankan Langsung dengan Python (Lokal)
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
-Akses dashboard di browser melalui: `http://localhost:8501`
-
-### 2. Menjalankan di Lingkungan Docker (bukti reprodusibilitas)
-```bash
-docker build -t bigdata-dashboard .
-docker run -d --name jejak-liputan-pr7 -p 127.0.0.1:18501:8501 bigdata-dashboard
-docker exec jejak-liputan-pr7 python -m scripts.check_dashboard
-```
-
----
-
-Buka [dashboard Docker lokal](http://127.0.0.1:18501). [Hasil pengujian dan cara menjalankan ulang](docs/docker-test.md).
-
-## Deploy dan CI/CD
-
-Langkah lengkap ada di **[`docs/tutorial_deploy.md`](docs/tutorial_deploy.md)**. Ringkasnya:
-
-```text
-branch fitur ──PR──▶ GitHub Actions (lint + test) ──lolos + review──▶ merge ke main ──▶ Streamlit Community Cloud deploy otomatis
-                                                                                          │
-                                         dataset olahan (Parquet) di HuggingFace Datasets ┘  dibaca lewat hf://
-```
-
-Streamlit Community Cloud **tidak memakai Docker**: environment dibangun dari `requirements.txt` (dan `packages.txt` untuk paket sistem). `Dockerfile` tetap dipertahankan untuk menjalankan dashboard secara lokal dan dinilai sebagai bukti reprodusibilitas.
-
----
-
-## Pengujian kueri berita
-
-Jalankan dari akar repositori setelah memasang dependensi.
-
-```bash
-python -m pip install pytest ruff
-python -m pytest -q
-```
-
-Tes mandiri membuat Parquet kecil di direktori sementara. Dua tes integrasi memerlukan [arsip lokal](data/README.md) dan dilewati saat berkas tersebut tidak tersedia.
-
-## Struktur Folder Repositori
-
-```text
-.
-├── .github/
-│   ├── scripts/
-│   │   └── bangunkan_app.py     # Membuka dashboard agar tidak tidur (dipakai jaga_app_aktif.yml)
-│   └── workflows/
-│       ├── lint_check.yml       # CI GitHub Actions: compile, lint, test
-│       └── jaga_app_aktif.yml   # Cron setiap 6 jam: jaga dashboard Streamlit tetap aktif
-├── data/
-│   └── README.md                # Petunjuk pengunduhan dataset besar
-├── docs/
-│   ├── architecture.md          # Dokumen Pitch & Arsitektur Data Product (Phase 1)
-│   └── tutorial_deploy.md       # Tutorial deploy & CI/CD (Phase 3)
-├── src/
-│   └── queries.py               # Modul kueri DuckDB dan transformasi Polars
-├── tests/
-│   ├── test_news_queries.py     # Uji integrasi arsip lokal
-│   └── test_queries.py          # Test otomatis (pytest), dijalankan CI
-├── app.py                       # Skrip utama aplikasi Streamlit
-├── Dockerfile                   # Container untuk menjalankan lokal (bukan untuk deploy)
-├── identitas.md                 # Nama, NIM, akun GitHub, dan peran anggota
-├── requirements.txt             # Daftar pustaka Python (juga dipakai Streamlit Community Cloud)
-└── README.md                    # Laporan utama proyek tim
-```
-
----
+Untuk mencoba, pilih kedua media dan batasi periode ke **April 2016**. Buka *Perbandingan media*, lalu bandingkan hasilnya dengan [catatan cakupan arsip](data/README.md). Gunakan **Atur ulang filter** sebelum memeriksa temuan berikut.
 
 ## Insight Utama
 
-Tuliskan minimal 5 temuan yang didukung data dari dashboard (satu butir per temuan, sebutkan angka/grafiknya).
+Angka berikut memakai kedua media dan seluruh rentang waktu bawaan. Satu artikel dapat berupa revisi berita sebelumnya. Volume mengukur dokumen yang tercatat dalam arsip. Jumlah pembaca, peristiwa unik, dan seluruh produksi redaksi tidak diketahui.
 
-1. [Isi insight 1]
+1. **Tempo mencatat lebih banyak artikel pada 65 dari 66 bulan bersama.** Pada grafik *Porsi artikel pada bulan bersama*, satu pengecualian terlihat pada April 2016. CNN Indonesia mencatat 4.856 artikel dan Tempo 4.558. Arsip Tempo tidak memiliki rekaman pada 2 dan 9 April. Selisih 298 artikel itu perlu dibaca dengan mempertimbangkan perbedaan cakupan hari.
+2. **Lonjakan terbesar terjadi pada batas awal arsip Tempo.** Grafik *Perubahan dari bulan sebelumnya* menunjukkan kenaikan 5.769 artikel pada Januari 2015. Desember 2014 hanya mencakup 31 Desember dengan 37 artikel, sedangkan Januari mencakup 5.806 artikel. Perbandingan ini tidak cukup untuk menyimpulkan perubahan kebijakan redaksi.
+3. **Puncak kedua media terpaut satu bulan.** Grafik *Volume liputan per bulan* menunjukkan puncak Tempo pada Maret 2020 dengan 10.748 artikel dan CNN Indonesia pada April 2020 dengan 6.403 artikel. Data 2020 berakhir pada Mei sehingga perbandingan tahunan penuh tidak tersedia.
+4. **Median volume bulanan kedua media berbeda 2.857 artikel.** Pada *Kalender liputan*, median Tempo mencapai 7.935 artikel dari 66 bulan teramati. Median CNN Indonesia mencapai 5.078 artikel dari 67 bulan. Bulan tanpa rekaman tidak dimasukkan sebagai nol.
+5. **Jumlah dan porsi olahraga memberi urutan berbeda.** Di *Analisis lanjutan → Kategori*, Tempo memiliki lebih banyak artikel olahraga (68.648) daripada CNN Indonesia (52.448). Namun, olahraga mengambil porsi lebih besar di CNN Indonesia (15,78% dibanding 13,31%). Penyebut mencakup semua artikel tiap media, termasuk yang belum terpetakan.
+6. **Prediksi harian mengurangi galat dibanding memakai volume minggu lalu.** Di *Analisis lanjutan → Prediksi harian*, kedua model diuji pada 151 hari per media, 1 Januari–30 Mei 2020. Penurunan rata-rata galat absolut (MAE) terbesar terjadi pada Tempo.
 
----
+| Media | Model pilihan validasi 2019 | MAE minggu lalu | MAE model | RMSE model | Penurunan MAE |
+|---|---|---:|---:|---:|---:|
+| CNN Indonesia | Random Forest | 25,87 | 21,95 | 31,72 | 15,13% |
+| Tempo | Ridge | 27,50 | 20,96 | 27,86 | 23,78% |
+
+MAE dan RMSE dinyatakan dalam artikel per hari. Perhitungan persentase memakai nilai sebelum pembulatan. Ridge sedikit lebih baik pada uji CNN Indonesia, tetapi pemilihan model tetap mengikuti validasi. Hasil satu periode belum menunjukkan keunggulan yang konsisten di periode lain. [Lihat metode dan hasil semua pembanding](docs/forecast.md).
+
+## Data dan cara kerja
+
+Sumber awal ialah [Indonesia News oleh azizainunnajib](https://www.kaggle.com/datasets/azizainunnajib/indonesia-news). Setelah pembersihan Tugas 1, tersisa 332.444 artikel CNN Indonesia dan 515.584 artikel Tempo dari 988.814 baris awal. Sumber dan rilis olahan mencantumkan [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Cantumkan atribusi, sumber, dan perubahan untuk penggunaan nonkomersial.
+
+| Tahap | Proses dan bukti |
+|---|---|
+| Pengolahan offline | [Kamus kategori](src/build_categories.py) memeriksa tag lalu judul. Sebanyak 654.973 artikel cocok dengan 12 topik dan 193.055 belum terpetakan. Cakupan 77,23% belum mengukur akurasi label. |
+| Pencarian judul | [Indeks LSA](src/build_release.py) menyimpan 192 nilai per judul untuk membandingkan media pada hari UTC yang sama. [Parquet utama](https://huggingface.co/datasets/Falzz/jejak-liputan-indonesia/blob/d34bbe91e39e307cb6929f0dac35c3fe174851c9/v2/articles.parquet) berukuran **637.890.567 byte** tanpa menghitung salinan dashboard. |
+| Prediksi | [Skrip pelatihan](src/forecast.py) memakai agregat harian dan riwayat 28 hari lengkap. Pelatihan awal memakai 2015–2018. Model dilatih ulang sampai akhir 2019 sebelum pengujian. |
+| Penyajian | [Streamlit](app.py) memanggil [kueri DuckDB berparameter](src/queries.py) melalui `hf://`. Aplikasi memakai proyeksi ringkas tanpa vektor, menyimpan hasil kueri dalam cache selama 30 menit, dan menandai penggunaan salinan lokal saat koneksi gagal. |
+
+[Proposal dan arsitektur awal](docs/architecture.md) · [Audit, skema, dan reproduksi rilis v2](data/README.md#rilis-v2)
 
 ## Etika Data dan UU PDP
 
-Jelaskan apakah dataset memuat data pribadi (UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi), risiko yang mungkin muncul dari dashboard, dan cara tim melindunginya (misalnya anonimisasi, agregasi per wilayah, tidak menampilkan baris individu).
+**Judul publik masih dapat mengidentifikasi seseorang.** Judul dapat memuat nama lengkap atau kombinasi jabatan, lokasi, dan waktu. Sebuah judul juga dapat mengaitkan seseorang dengan kondisi kesehatan atau melibatkan anak. Pasal 1 angka 1 dan Pasal 4 [UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi](https://jdih.dpr.go.id/setjen/detail-dokumen/tipe/uu/id/1814) membedakan data pribadi umum dan spesifik. Nama lengkap termasuk data umum, sedangkan informasi kesehatan dan data anak termasuk data spesifik.
 
-[Isi pembahasan etika data]
+| Risiko | Langkah yang diterapkan dan batasnya |
+|---|---|
+| Identifikasi ulang dan penyebaran informasi sensitif | Rilis publik tidak menyertakan isi lengkap artikel atau daftar tag mentah. Ringkasan, grafik, dan prediksi memakai agregat. Judul tetap tersedia di Parquet dan tampilan cuplikan sehingga data belum anonim. |
+| Hilangnya konteks dan kerugian reputasi | Tampilan cuplikan dibatasi hingga 100 judul dan tampilan kemiripan hingga 30 pasangan. Batas tampilan tidak membatasi unduhan dataset publik. Skor kosinus minimal 0,80 hanya menyaring kandidat. Periksa konteks berita asli sebelum menghubungkan orang dengan suatu peristiwa. |
+| Kesimpulan keliru tentang individu atau media | Model memprediksi jumlah artikel per media. Kategori otomatis dan judul serupa tidak layak dijadikan dasar penilaian individu. Celah arsip dan label yang belum terpetakan tetap dilaporkan. |
 
----
+**Tindak lanjut privasi.** [Pasal 16 dan 20 UU PDP](https://apps-denpasar.bkn.go.id/kms/law%3Auu_nomor_27_tahun_2022) mencakup penyebarluasan dalam pemrosesan dan mengharuskan pengendali memiliki dasar pemrosesan. Lisensi sumber saja tidak menetapkan dasar pemrosesan data pribadi. Tim masih perlu mendokumentasikan dasar pemrosesan untuk publikasi ulang, meninjau judul berisiko, dan menetapkan masa simpan serta kanal koreksi privat. Jika ditemukan judul sensitif, prioritaskan peninjauan dan penyamaran atau penghapusan pada sumber olahan, indeks, dan salinan publik terkait. Hindari menyalin identitas ke isu GitHub terbuka.
 
-## Penilaian
+## Menjalankan dashboard
 
-Tugas 2 menghasilkan **dua nilai per mahasiswa**: **Sub-CPMK 3** (analitik skala besar, model, dan evaluasi) dan **Sub-CPMK 4** (data app, deployment, Docker, dan etika data). Setiap nilai dihitung dari tiga komponen:
+Gunakan Python 3.12 dan koneksi internet. Data publik dapat dibaca tanpa token. Jalankan perintah berikut dari folder proyek.
 
-| Komponen | Bobot | Dinilai dari |
-|----------|:-----:|--------------|
-| **Produk tim** | 40% | Sama untuk semua anggota |
-| **Peran perorangan** | 50% | Rubrik sesuai peran di `identitas.md`, hanya dari commit dan PR milik sendiri |
-| **Pemahaman perorangan** | 10% | Tanya jawab saat presentasi tentang bagian yang dikerjakan sendiri |
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
 
-Setiap kriteria dimulai dari 100 dan dikurangi dengan alasan tertulis, seperti Tugas 1. Bobot di tabel berikut adalah bobot di dalam Sub-CPMK yang sama.
+Buka [localhost:8501](http://localhost:8501). Untuk menjalankan aplikasi dengan Docker, gunakan nama container yang belum dipakai.
 
-### Produk Tim (40%)
+```bash
+docker build -t jejak-liputan .
+docker run -d --name jejak-liputan -p 127.0.0.1:18501:8501 jejak-liputan
+docker exec jejak-liputan python -m scripts.check_dashboard
+```
 
-| Kriteria | Sub-CPMK | Bobot | Yang dinilai |
-|----------|:--------:|:-----:|--------------|
-| Skala data | 3 | 50% | Dataset > 1 juta baris atau > 500 MB, terverifikasi lewat tautan HF Datasets |
-| Relevansi & insight | 3 | 50% | `docs/architecture.md` terisi; minimal 5 butir di bagian **Insight Utama** |
-| Dashboard live & berfungsi | 4 | 40% | URL `*.streamlit.app` di README bisa dibuka; semua filter dan grafik berjalan saat demo |
-| Video demo & presentasi | 4 | 35% | Video 3–5 menit (tautan di README); presentasi tim runtut dan tepat waktu |
-| Etika data & UU PDP | 4 | 25% | Bagian **Etika Data dan UU PDP** di README: risiko data pribadi dan cara melindunginya |
+Buka [localhost:18501](http://127.0.0.1:18501). [Laporan Docker](docs/docker-test.md) menjelaskan pemeriksaan kesehatan server dan pengujian aplikasi tanpa data lokal.
 
-### Rubrik Peran (50%)
+### Pengujian dan deployment
 
-Bukti diambil dari **commit dan pull request akun GitHub Anda sendiri**: baris yang Anda tulis (dilihat dengan `git blame`) di wilayah peran Anda. Pekerjaan anggota lain di wilayah peran Anda tidak dihitung untuk Anda; membantu peran lain boleh, tetapi tidak menggantikan pekerjaan di peran sendiri.
+```bash
+python -m pip install pytest ruff
+python -m ruff check src app.py --select=E9,F63,F7,F82
+python -m pytest -q
+```
 
-**Data Backend** — wilayah: `src/`, `tests/`, `scripts/`, `notebooks/`, `data/README.md`
+Dua tes integrasi dilewati jika arsip lokal belum tersedia. Jalankan `python -m src.prepare_data` untuk mengunduh rilis resmi dan mengganti salinan standar, lalu ulangi tes. Lihat [panduan data](data/README.md) untuk membangun kategori dan indeks dari hasil pembersihan.
 
-| Kriteria | Sub-CPMK | Bobot | Yang dinilai |
-|----------|:--------:|:-----:|--------------|
-| Pipeline data skala besar | 3 | 40% | Skrip unduh dan pembersihan yang bisa dijalankan ulang; DuckDB/Polars (bukan Pandas); pemrosesan out-of-core; output Parquet; data besar tidak di-commit |
-| Analitik lanjutan & evaluasi model | 3 | 35% | Minimal satu analitik lanjutan (ML, NLP/sentimen, forecasting, clustering, atau deteksi anomali) dengan data latih/uji, metrik evaluasi (F1, RMSE, AUC, dll.), dan strategi hemat memori |
-| Kualitas data & test | 3 | 25% | Aturan validasi dan penanganan null/duplikat; minimal 3 test sendiri di `tests/` |
-| Query engine untuk dashboard | 4 | 60% | `src/queries.py` dipakai `app.py`: kueri berparameter (`?`), agregasi di DuckDB, data dibaca dari HF Datasets (`hf://`) |
-| Dokumentasi & publikasi data | 4 | 40% | `data/README.md` diisi sendiri; Parquet olahan dipublikasikan di HuggingFace Datasets |
+GitHub Actions menjalankan pemeriksaan `validate` untuk push dan pull request. Setelah pemeriksaan lulus, branch mutakhir, dan satu anggota lain menyetujui, PR dapat digabung ke `main`. Streamlit Community Cloud menjalankan `app.py` dari branch tersebut dengan dependensi di `requirements.txt`. Docker dipakai untuk pengujian lokal.
 
-**Aplikasi Frontend** — wilayah: `app.py`, `pages/`, `.streamlit/config.toml`
+[Workflow pemantauan](https://github.com/Falz4i/tugas2-abd-2026/actions/workflows/jaga_app_aktif.yml) mengunjungi alamat pada variabel `STREAMLIT_URL` setiap enam jam, dijadwalkan pukul 01.17, 07.17, 13.17, dan 19.17 WIB. [Uji Chromium](https://github.com/Falz4i/tugas2-abd-2026/actions/runs/50130889386) memeriksa sumber, jumlah artikel, dan grafik. Jika gagal, periksa log dan artefak `gagal-bangun` yang disimpan tujuh hari bila tersedia. Perbarui angka acuan jika arsip berubah. [Panduan deployment](docs/tutorial_deploy.md)
 
-| Kriteria | Sub-CPMK | Bobot | Yang dinilai |
-|----------|:--------:|:-----:|--------------|
-| Analisis & narasi insight | 3 | 100% | Minimal 5 narasi insight di dashboard yang menjelaskan grafik dan hasil model |
-| Interaktivitas | 4 | 30% | Minimal 3 widget filter; hasil kosong ditangani dengan pesan, bukan error |
-| Visualisasi | 4 | 35% | Minimal 6 grafik Plotly/Altair, minimal 3 jenis, dengan judul dan label sumbu |
-| Performa & caching | 4 | 20% | `@st.cache_data`/`@st.cache_resource`; data mentah tidak dibaca langsung di aplikasi |
-| Tata letak & KPI | 4 | 15% | Kartu KPI (`st.metric`), tab/kolom, filter di sidebar |
+## Anggota Kelompok dan Peran
 
-**Repo & Deploy Maintainer** — wilayah: `.github/`, `Dockerfile`, `requirements.txt`, `packages.txt`, `README.md`
+Tugas 2 Analisis Big Data · [Identitas kelompok](identitas.md)
 
-| Kriteria | Sub-CPMK | Bobot | Yang dinilai |
-|----------|:--------:|:-----:|--------------|
-| Reprodusibilitas & pengujian otomatis | 3 | 100% | `requirements.txt` dengan versi; CI menjalankan `pytest` dan hijau di `main`; README menjelaskan cara menjalankan |
-| Alur kerja Git & pull request | 4 | 35% | Branch protection + status check wajib di `main`; minimal 5 PR di-merge, mayoritas di-review anggota lain; pesan commit bermakna |
-| Deploy & Docker | 4 | 40% | Aplikasi live dari `main` di Streamlit Community Cloud; tidak ada token/rahasia di repo; `Dockerfile` menjalankan Streamlit |
-| Dokumentasi & rilis | 4 | 25% | README tanpa isian template, AI disclosure terisi, rilis/tag `v1.0` |
-
-Kelompok 2 orang: anggota yang merangkap Maintainer dinilai dengan rata-rata rubrik kedua perannya. Mahasiswa yang mengerjakan sendiri memegang ketiga peran.
-
-### Aturan Kontribusi
-
-- Anggota **tanpa commit sendiri** di wilayah perannya mendapat nilai peran 0.
-- Kerjakan bertahap: commit sendiri yang hanya tersebar di kurang dari 3 hari mengurangi nilai peran 10 poin.
-- Akun GitHub di `identitas.md` harus sama dengan akun yang dipakai untuk commit, karena kontribusi dihitung dari riwayat commit. Pastikan email commit terhubung ke akun GitHub (*Settings → Emails*).
-- Baris `identitas.md` yang belum diisi nama dan NIM mengurangi 10 poin di tiap Sub-CPMK.
-
----
+| Anggota | Peran dan tanggung jawab |
+|---|---|
+| Naufal Zainul Zaki ([@Falz4i](https://github.com/Falz4i)) | **Data Backend + Repo & Deploy Maintainer**. Pipeline, kueri, evaluasi model, pengujian, konfigurasi GitHub, Docker, dan deployment. |
+| Hanisah Aufa Khalidah ([@aufa22](https://github.com/aufa22)) | **Aplikasi Frontend**. Tata letak Streamlit, tema, filter media dan bulan, visualisasi tren, perbandingan media, serta penelusuran arsip. |
 
 ## Pernyataan Penggunaan AI (AI Disclosure Statement)
 
-Wajib diisi oleh seluruh kelompok:
-- **Apakah menggunakan AI (ChatGPT / Claude / GitHub Copilot / LLM lain)?** [Ya / Tidak]
-- **Jika Ya, sebutkan alat yang digunakan:** [Sebutkan alat]
-- **Komponen mana yang dibantu AI:** [Misal: saran kueri SQL window function, perbaikan CSS layout]
-- **Komitmen Tim:** Seluruh anggota tim memahami sepenuhnya kode yang diserahkan dan bertanggung jawab penuh atas integritas serta fungsionalitas aplikasi saat evaluasi/presentasi.
+**Apakah tim menggunakan AI?** Ya. Dalam pengembangan proyek ini, Naufal menggunakan ChatGPT dan Codex dari OpenAI.
+
+| Bagian | Bantuan AI |
+|---|---|
+| Data dan model | Menyusun dan menjalankan kode audit, aturan kategori, indeks judul, kueri DuckDB, fitur deret waktu, pelatihan model, serta perhitungan metrik. |
+| Aplikasi dan infrastruktur | Membantu integrasi data ke Streamlit, grafik prediksi, tes otomatis, konfigurasi Docker dan GitHub Actions, deployment, serta penyusunan pull request. |
+| Dokumentasi | Membantu menafsirkan hasil kueri, menyusun laporan dan README, menelusuri rujukan UU PDP, dan memeriksa konsistensi angka. |
+
+Angka dalam laporan bersumber dari agregasi Parquet dan evaluasi model yang dapat dijalankan ulang. Dashboard menggunakan kamus, LSA, Ridge, dan Random Forest. Tidak ada panggilan ke layanan AI generatif saat pengunjung membuka dashboard.
+
+**Komitmen tim.** Setiap anggota bertanggung jawab memahami, memeriksa, dan menjelaskan kode yang diserahkan, termasuk bagian yang dibantu AI. Tim bertanggung jawab atas integritas data, ketepatan interpretasi, dan fungsi aplikasi saat demonstrasi.
+
+## Penilaian
+
+[Rubrik resmi Tugas 2](https://github.com/UMM-GURU/tugas2-abd-2026#penilaian) · [Riwayat PR yang digabung](https://github.com/Falz4i/tugas2-abd-2026/pulls?q=is%3Apr+is%3Amerged) · [GitHub Actions](https://github.com/Falz4i/tugas2-abd-2026/actions)
+
+Video demo 3–5 menit dan tag rilis `v1.0` belum tersedia.

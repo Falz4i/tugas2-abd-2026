@@ -1,10 +1,10 @@
 # Data Jejak Liputan Indonesia
 
-Dashboard membandingkan porsi judul berita yang memuat kata atau frasa tertentu pada arsip CNN Indonesia dan Tempo. Satu baris mewakili satu artikel yang lolos pembersihan Tugas 1.
+Dashboard membandingkan volume artikel CNN Indonesia dan Tempo, menampilkan kategori dan pasangan judul, serta mengevaluasi prediksi harian. Satu baris arsip mewakili satu artikel yang lolos pembersihan Tugas 1.
 
-## Ketentuan data teks untuk rilis
+## Memilih berkas
 
-Setiap dokumen perlu memiliki waktu dan kategori atau wilayah. Skema lokal memuat waktu dan media. Kesesuaian kategori perlu diperiksa sebelum rilis. Hasil NLP, termasuk label isu, harus dihitung secara offline dan disimpan dalam Parquet sebelum dibaca dashboard melalui `hf://`. Berkas ringkas 26 MB saja belum membuktikan ambang skala data pada rubrik.
+Untuk menjalankan dashboard dengan koneksi internet, ikuti [panduan aplikasi](../README.md#menjalankan-dashboard). Aplikasi membaca Parquet publik melalui `hf://`. Arsip awal empat kolom menyediakan data untuk ringkasan bulanan dan tabel judul. [Rilis v2](#rilis-v2) menambahkan kategori dan indeks kemiripan yang dihitung secara offline, proyeksi dashboard, serta berkas prediksi terpisah. Kedua versi mencakup artikel yang sama.
 
 ## Sumber dan cakupan
 
@@ -46,7 +46,7 @@ Untuk memakai sumber lokal, gunakan Parquet bersih yang dihasilkan notebook pemb
 python -m src.prepare_data --source "../../tugas1-abd-2026/data/processed/indonesia_news_clean.parquet"
 ```
 
-## Menggunakan kueri dari Streamlit
+## Contoh kueri lokal untuk pengujian
 
 ```python
 from datetime import date
@@ -57,7 +57,7 @@ tren = monthly_summary(awal, akhir, keyword="pemilu")
 contoh = sample_titles(awal, akhir, sources=["CNN Indonesia"], keyword="pemilu")
 ```
 
-Kedua fungsi mengembalikan DataFrame Polars. Rentang mencakup bulan awal dan akhir. Ringkasan menghasilkan kolom `month`, `source`, `total`, `hits`, dan `pct` (0–100). Kata kunci kosong menampilkan volume dengan `hits` dan `pct` kosong. Bulan tanpa arsip memiliki `total=0` dan `pct` kosong. Untuk ringkasan lintas bulan, hitung ulang persentase dari jumlah seluruh kecocokan dibagi jumlah seluruh artikel. Kueri judul mengembalikan hingga 100 baris.
+Parameter kata kunci pada contoh tersebut digunakan untuk pengujian kueri lokal. Antarmuka publik memakai hasil pengolahan teks offline. Kedua fungsi mengembalikan DataFrame Polars. Rentang mencakup bulan awal dan akhir. Ringkasan menghasilkan kolom `month`, `source`, `total`, `hits`, dan `pct` (0–100). Kata kunci kosong menampilkan volume dengan `hits` dan `pct` kosong. Bulan tanpa arsip memiliki `total=0` dan `pct` kosong. Untuk ringkasan lintas bulan, hitung ulang persentase dari jumlah seluruh kecocokan dibagi jumlah seluruh artikel. Kueri judul mengembalikan hingga 100 baris.
 Uji penerimaan backend menggunakan data lokal dapat dijalankan dari akar repositori dengan `python -m unittest discover -s tests`.
 
 ## Audit Parquet dan Hugging Face

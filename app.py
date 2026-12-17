@@ -47,8 +47,8 @@ MONTHS = [
     for m in range(1, 13)
     if date(2014, 8, 1) <= date(y, m, 1) <= date(2020, 5, 1)
 ]
-COLORS = {"CNN Indonesia": "#00756D", "Tempo": "#B74824"}
-INK = "#162F39"
+COLORS = {"CNN Indonesia": "#007B76", "Tempo": "#C5572D"}
+INK = "#122F43"
 
 
 def label(d):
@@ -68,44 +68,80 @@ def reset():
 
 
 def draw(fig, title, x, y, height=320):
+    st.markdown(f"### {title}")
     fig.update_layout(
-        title={"text": title, "font": {"size": 16, "color": INK}, "x": 0},
         height=height,
-        margin={"l": 12, "r": 14, "t": 88, "b": 15},
+        margin=dict(l=8, r=14, t=12, b=6),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font={"color": INK, "size": 12},
+        font=dict(color="#40576B", size=12),
         separators=",.",
-        legend={"orientation": "h", "y": 1.01, "yanchor": "bottom", "x": 0},
-        hoverlabel={"bgcolor": "white", "font_color": INK},
+        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, font=dict(size=13)),
+        hoverlabel=dict(bgcolor="#122F43", font_color="white", font_size=13),
     )
-    fig.update_xaxes(title=x, showgrid=False, automargin=True)
+    fig.update_xaxes(title=x, showgrid=False, automargin=True, tickfont_size=11)
     fig.update_yaxes(
-        title=y, gridcolor="#DFE8E6", automargin=True, zerolinecolor="#98ADA9"
+        title=y, gridcolor="#DFE8EE", automargin=True, zerolinecolor="#9CAEB9"
     )
     st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
 
-st.markdown(
-    """
+st.html("""
 <style>
-.block-container{max-width:1380px;padding-top:3.6rem}
-[data-testid="stMetric"]{background:white;border:1px solid #DCE6E4;
-border-radius:12px;padding:14px 18px}
-[data-testid="stMetricValue"]{font-weight:650;font-variant-numeric:tabular-nums}
-.kicker{color:#006B65;font-size:.76rem;font-weight:700;letter-spacing:.15em}
-h1{font-family:Georgia,serif;letter-spacing:-.035em}
-[data-testid="stSidebar"] h2{font-size:1.3rem}
-</style>""",
-    unsafe_allow_html=True,
-)
+.block-container{max-width:1440px;padding:4rem clamp(1.1rem,4vw,4rem) 3rem}
+[data-testid=stMainBlockContainer] [data-testid=stVerticalBlock]{gap:.85rem}
+[data-testid=stSidebar]{background:#ecf2f5;border-right:1px solid #dce5ea}
+[data-testid=stSidebar] [data-testid=stSidebarUserContent]{padding-top:2rem}
+[data-testid=stSidebar] h2{font-size:1.16rem;letter-spacing:-.02em}
+[data-testid=stSidebar] button[kind=secondary]{border:1px solid #aec5cb;color:#15565a}
+.brand{display:flex;align-items:center;gap:10px;font:700 20px Georgia;color:#12324a}
+.mark{border-radius:9px;padding:9px;background:#10384a;display:flex;gap:3px;align-items:end;height:38px}
+.mark i{background:#85e2cf;width:4px;height:11px;border-radius:1px}
+.mark i+i{height:20px}.mark i+i+i{height:15px}
+.mast{background:linear-gradient(112deg,#102d43,#114e58);border-radius:18px;
+padding:23px 30px;position:relative;overflow:hidden;color:#fff}
+.mast h1{font:normal clamp(1.85rem,3.2vw,3rem)/1.1 Georgia,serif;letter-spacing:-.04em;
+margin:0!important;padding:9px 0 7px!important;color:white;position:relative}
+.mast small,.tag{font-size:11px;letter-spacing:.16em;font-weight:700;color:#87e5d0}
+.mast p{margin:0;font-size:14px;color:#d4e7ec;position:relative}
+.mast:before{content:"";position:absolute;right:-50px;top:-180px;width:410px;height:500px;
+background:repeating-radial-gradient(ellipse at center,transparent 0 10px,#8fe4d02b 11px 12px);
+transform:rotate(32deg) skew(14deg);mask-image:linear-gradient(to left,black,transparent)}
+.tag{color:#356075}
+[data-testid=stMetric],[data-testid=stVerticalBlockBorderWrapper][data-border=true],
+[data-testid=stLayoutWrapper]:has(>div>div[data-testid=stVerticalBlock]){font-variant-numeric:tabular-nums}
+[data-testid=stMetric]{background:white;border:1px solid #dfe7ec;
+border-radius:14px;padding:14px 18px;box-shadow:0 3px 9px #16314505}
+[data-testid=stMetricLabel] p{color:#496174;font-size:.86rem;font-weight:550}
+[data-testid=stMetricValue]{font-weight:650;letter-spacing:-.035em;font-size:clamp(1.45rem,2.3vw,2.25rem)}
+[data-testid=stMetricLabel] p:before{content:"";display:inline-block;width:8px;height:8px;
+background:#254961;border-radius:50%;margin-right:8px}
+[data-testid=stColumn]:nth-child(2) [data-testid=stMetricLabel] p:before{background:#007B76}
+[data-testid=stColumn]:nth-child(3) [data-testid=stMetricLabel] p:before{background:#C5572D}
+[data-baseweb=tab-list]{gap:1.5rem}
+[data-baseweb=tab] p{font-size:.94rem;font-weight:600}
+[data-testid=stMain] h3{font-size:1.15rem;letter-spacing:-.025em;padding:.2rem 0}
+[data-testid=stMain] [data-testid=stVerticalBlock][style*="border: 1px"]{background:white}
+.note{font-size:13px;color:#465f72;line-height:1.5}
+@media(max-width:760px){
+.mast{padding:18px}.mast p{font-size:13px}.mast:before{opacity:.4}
+[data-testid=stMain] [data-testid=stHorizontalBlock]{flex-wrap:wrap;gap:8px}
+[data-testid=stMain] [data-testid=stColumn]{min-width:calc(50% - 5px)!important;flex:1 1 45%!important}
+[data-testid=stMetric]{padding:11px 9px}
+[data-testid=stMetricLabel] p{font-size:.75rem}
+[data-baseweb=tab-list]{gap:1rem}}
+</style>
+""")
 
 if "media" not in st.session_state:
     reset()
 
 with st.sidebar:
-    st.markdown('<div class="kicker">JEJAK / ARSIP</div>', unsafe_allow_html=True)
-    st.header("Filter liputan")
+    st.markdown(
+        '<div class="brand"><span class="mark"><i></i><i></i><i></i></span>Jejak Liputan</div>',
+        unsafe_allow_html=True,
+    )
+    st.header("Filter arsip")
     media = st.multiselect("Media", MEDIA, key="media")
     start = st.selectbox(
         "Bulan awal", MONTHS, index=None, format_func=label, key="start"
@@ -113,7 +149,7 @@ with st.sidebar:
     end = st.selectbox("Bulan akhir", MONTHS, index=None, format_func=label, key="end")
     st.button("Atur ulang filter", on_click=reset, width="stretch")
     st.divider()
-    st.caption("SUMBER DATA")
+    st.html('<div class="tag">Sumber data</div>')
     st.markdown(
         "[Indonesia News · Kaggle](https://www.kaggle.com/datasets/azizainunnajib/indonesia-news)"
     )
@@ -121,12 +157,15 @@ with st.sidebar:
         "Agustus 2014 hingga Mei 2020 · UTC. Cakupan 2014 dan 2020 hanya sebagian."
     )
 
-st.markdown(
-    '<div class="kicker">ANALISIS MEDIA &nbsp; / &nbsp; INDONESIA</div>',
-    unsafe_allow_html=True,
-)
-st.title("Jejak Liputan Indonesia")
-st.write("Bandingkan jumlah artikel yang tercatat dalam arsip CNN Indonesia dan Tempo.")
+st.html("""
+<header class="mast">
+<small>ARSIP MEDIA &nbsp; / &nbsp; 2014 — 2020</small>
+<h1>Jejak Liputan Indonesia</h1>
+<p>Telusuri volume berita, topik, dan pola penerbitan CNN Indonesia dan Tempo.</p>
+</header>""")
+if start is None or end is None:
+    st.warning("Lengkapi bulan awal dan bulan akhir atau pilih Atur ulang filter.")
+    st.stop()
 if not media or start > end:
     st.warning(
         "Pilih setidaknya satu media."
@@ -141,7 +180,9 @@ try:
     st.sidebar.caption("Arsip utama · Hugging Face")
 except (duckdb.Error, OSError):
     if not DATASET.is_file():
-        st.error("Arsip tidak dapat diakses. Periksa koneksi atau siapkan salinan lokal.")
+        st.error(
+            "Arsip tidak dapat diakses. Periksa koneksi atau siapkan salinan lokal."
+        )
         st.code("python -m src.prepare_data", language="bash")
         st.stop()
     archive_path = DATASET
@@ -159,9 +200,6 @@ active = [s for s in media if totals[s]]
 missing = sum(v is None for seq in series.values() for v in seq)
 full = [m for m in months if all(values[s, m] for s in media)]
 peak, who, when = max((v, s, m) for (s, m), v in values.items() if v)
-st.caption(
-    f"{label(start)} – {label(end)}  ·  {len(months)} bulan kalender  ·  Waktu UTC"
-)
 cols = st.columns(4)
 cols[0].metric("Artikel tercatat", num(total))
 for col, s in zip(cols[1:3], MEDIA):
@@ -177,16 +215,16 @@ cols[3].metric(
     f"{len(full)} / {len(months)}",
     help="Ada rekaman untuk setiap media pilihan. Cakupan harian bisa berbeda.",
 )
-st.caption(
-    "*Dihitung bila setiap media pilihan memiliki rekaman pada bulan itu. Sebagian hari mungkin tidak tercakup."
+coverage = (
+    f" · {missing} kombinasi media dan bulan tanpa arsip ditampilkan sebagai celah."
+    if missing
+    else ""
 )
-if missing:
-    st.info(
-        f"Ada {missing} kombinasi media dan bulan tanpa arsip. Celah grafik tidak berarti nol publikasi."
-    )
-
-trend, comparison, archive = st.tabs(
-    ["Tren bulanan", "Perbandingan media", "Telusuri arsip"]
+st.html(
+    f'<div class="note"><b>{label(start)} – {label(end)} · UTC</b> &nbsp; *Bulan teramati memiliki rekaman untuk semua media pilihan{coverage}</div>'
+)
+trend, comparison, archive, analysis = st.tabs(
+    ["Tren", "Perbandingan", "Arsip", "Analisis"]
 )
 ticks = [label(m) for m in months]
 with trend:
@@ -198,10 +236,14 @@ with trend:
                 y=series[s],
                 name=s,
                 mode="lines+markers",
-                marker_size=5,
+                marker_size=4 if len(months) > 20 else 7,
+                fill="tozeroy" if all(series[s]) else None,
+                fillcolor="rgba(0,123,118,.055)"
+                if s == MEDIA[0]
+                else "rgba(197,87,45,.045)",
                 line={"color": COLORS[s], "width": 2.5},
                 connectgaps=False,
-                hovertemplate="%{x} · %{y:,.0f} artikel<extra>%{fullData.name}</extra>",
+                hovertemplate="%{y:,.0f} artikel<extra>%{fullData.name}</extra>",
             )
         fig.update_layout(hovermode="x unified")
         fig.update_xaxes(
@@ -210,10 +252,13 @@ with trend:
             tickvals=ticks[:: max(1, (len(ticks) + 7) // 8)],
         )
         fig.update_yaxes(rangemode="tozero")
-        draw(fig, "Volume liputan per bulan", "Bulan terbit", "Artikel", 370)
+        draw(fig, "Volume liputan per bulan", "Bulan terbit", "Artikel", 325)
         st.write(
             f"**Puncak bulanan.** {who} mencatat {num(peak)} artikel pada {label(when)}, "
             "jumlah tertinggi untuk satu media dalam pilihan ini."
+        )
+        st.caption(
+            "Arahkan kursor atau ketuk titik untuk melihat jumlah artikel. Klik nama media pada legenda untuk menyembunyikan serinya."
         )
     with st.container(border=True):
         focus = st.radio("Media pada peta kalender", active, horizontal=True)
@@ -322,7 +367,7 @@ with comparison:
             for seq in [[v for v in series[s] if v]]
         )
         st.write(
-            f"**Rentang bulanan.** {detail} artikel. Setiap titik mewakili satu bulan yang memiliki rekaman."
+            f"**Rentang bulanan.** {detail} artikel. Tiap titik mewakili satu bulan teramati. Garis di dalam kotak menunjukkan median dan kotak mencakup 50% tengah data."
         )
     with st.container(border=True):
         if len(media) == 2 and full:
@@ -351,7 +396,7 @@ with comparison:
             wins = sum(values[a, m] > values[b, m] for m in full)
             ties = sum(values[a, m] == values[b, m] for m in full)
             st.write(
-                f"**Perbandingan setara waktu.** Dari {len(full)} bulan dengan rekaman kedua media, "
+                f"**Bulan dengan arsip kedua media.** Dari {len(full)} bulan dengan rekaman kedua media, "
                 f"CNN Indonesia memiliki lebih banyak artikel pada {wins} bulan dan Tempo pada "
                 f"{len(full) - wins - ties} bulan. Jumlahnya sama pada {ties} bulan."
             )
@@ -404,63 +449,156 @@ with archive:
     st.caption(
         "Sel kosong pada CSV menandai bulan tanpa rekaman. Filter bulan cuplikan hanya berlaku untuk tabel judul."
     )
-st.subheader("Analisis lanjutan")
-view = st.selectbox("Pilih analisis", ["Pilih tampilan", "Kategori", "Judul serupa", "Prediksi harian"])
-if view != "Pilih tampilan":
-    is_model = view == "Prediksi harian"
-    local = LOCAL_FORECAST if is_model else LOCAL_DASHBOARD
-    remote = HF_FORECAST if is_model else HF_DASHBOARD
-    if view == "Judul serupa" and len(active) < 2:
-        st.info("Pilih kedua media untuk membandingkan judul.")
-    else:
-        def load_analysis(path):
-            if view == "Judul serupa":
-                return related_titles(start, end, path=path)
-            query = forecast_summary if is_model else category_summary
-            return query(start, end, active, path=path)
-
-        try:
-            result = load_analysis(remote)
-            st.caption("Sumber analisis · Hugging Face")
-        except (duckdb.Error, OSError):
-            result = load_analysis(local) if local.is_file() else None
-            if result is not None:
-                st.caption("Sumber analisis · salinan lokal")
-        if result is None:
-            st.info("Berkas analisis belum tersedia. Ringkasan utama tetap dapat digunakan.")
-        elif result.is_empty():
-            st.info("Tidak ada hasil. Periode uji mencakup Januari sampai Mei 2020."
-                    if is_model else "Tidak ada hasil untuk pilihan ini.")
-        elif is_model:
-            st.caption("Uji 1 Januari–30 Mei 2020 · seluruh kategori · artikel per hari")
-            for source in active:
-                rows = result.filter(result["source"] == source)
-                if rows.is_empty():
-                    continue
-                st.markdown(f"**{source}** · {rows['selected_model'][0].replace('_', ' ').title()}")
-                fig = go.Figure()
-                for column, name in [("actual", "Aktual"), ("prediction", "Prediksi"),
-                                     ("weekly_naive", "Minggu lalu")]:
-                    fig.add_scatter(x=rows["day"].to_list(), y=rows[column].to_list(),
-                                    name=name, mode="lines")
-                fig.update_layout(title=f"Volume berita harian · {source}",
-                                  xaxis_title="Tanggal UTC", yaxis_title="Artikel")
-                st.plotly_chart(fig, width="stretch")
-                mae = rows["error"].abs().mean()
-                rmse = (rows["error"] ** 2).mean() ** 0.5
-                st.caption(f"{rows.height} hari terpilih · MAE {mae:.2f} · RMSE {rmse:.2f}")
-        elif view == "Judul serupa":
-            st.caption("Hingga 30 pasangan terbaru pada hari UTC yang sama dengan kemiripan "
-                       "kosinus minimal 0,80. Periksa konteks sebelum menyimpulkan isu yang sama.")
-            st.dataframe(result.rename({"day": "Tanggal", "cnn": "CNN Indonesia",
-                                        "tempo": "Tempo", "similarity": "Kemiripan"}),
-                         hide_index=True, width="stretch")
+with analysis:
+    st.subheader("Analisis lanjutan")
+    view = st.selectbox(
+        "Pilih analisis",
+        ["Pilih tampilan", "Kategori", "Judul serupa", "Prediksi harian"],
+    )
+    if view != "Pilih tampilan":
+        is_model = view == "Prediksi harian"
+        local = LOCAL_FORECAST if is_model else LOCAL_DASHBOARD
+        remote = HF_FORECAST if is_model else HF_DASHBOARD
+        if view == "Judul serupa" and len(active) < 2:
+            st.info("Pilih kedua media untuk membandingkan judul.")
         else:
-            st.caption("Persentase per media mencakup artikel yang belum terpetakan. "
-                       "Kategori diturunkan dari tag atau judul dengan kamus.")
-            st.dataframe(result.rename({"source": "Media", "category": "Kategori",
-                                        "articles": "Artikel", "pct": "Porsi (%)"}),
-                         hide_index=True, width="stretch")
+
+            def load_analysis(path):
+                if view == "Judul serupa":
+                    return related_titles(start, end, path=path)
+                query = forecast_summary if is_model else category_summary
+                return query(start, end, active, path=path)
+
+            try:
+                result = load_analysis(remote)
+                st.caption("Sumber analisis · Hugging Face")
+            except (duckdb.Error, OSError):
+                result = load_analysis(local) if local.is_file() else None
+                if result is not None:
+                    st.caption("Sumber analisis · salinan lokal")
+            if result is None:
+                st.info(
+                    "Berkas analisis belum tersedia. Ringkasan utama tetap dapat digunakan."
+                )
+            elif result.is_empty():
+                st.info(
+                    "Tidak ada hasil. Periode uji mencakup Januari sampai Mei 2020."
+                    if is_model
+                    else "Tidak ada hasil untuk pilihan ini."
+                )
+            elif is_model:
+                st.caption(
+                    "Uji 1 Januari–30 Mei 2020 · seluruh kategori · artikel per hari"
+                )
+                for source in active:
+                    rows = result.filter(result["source"] == source)
+                    if rows.is_empty():
+                        continue
+                    st.markdown(
+                        f"**{source}** · {rows['selected_model'][0].replace('_', ' ').title()}"
+                    )
+                    fig = go.Figure()
+                    for column, name in [
+                        ("actual", "Aktual"),
+                        ("prediction", "Prediksi"),
+                        ("weekly_naive", "Minggu lalu"),
+                    ]:
+                        fig.add_scatter(
+                            x=rows["day"].to_list(),
+                            y=rows[column].to_list(),
+                            name=name,
+                            mode="lines",
+                        )
+                    for trace, color, dash in zip(
+                        fig.data,
+                        [INK, COLORS[source], "#8599AB"],
+                        ["solid", "dash", "dot"],
+                    ):
+                        trace.update(
+                            line=dict(color=color, dash=dash, width=2),
+                            hovertemplate="%{y:,.1f}<extra>%{fullData.name}</extra>",
+                        )
+                    fig.update_layout(hovermode="x unified")
+                    draw(
+                        fig,
+                        f"Volume berita harian · {source}",
+                        "Tanggal UTC",
+                        "Artikel",
+                    )
+                    mae = rows["error"].abs().mean()
+                    rmse = (rows["error"] ** 2).mean() ** 0.5
+                    baseline = (rows["actual"] - rows["weekly_naive"]).abs().mean()
+                    st.write(
+                        f"Selama **{rows.height} hari uji**, rata-rata selisih absolut prediksi {source} sebesar **{mae:.2f} artikel per hari**. "
+                        f"Pembanding yang memakai volume tujuh hari sebelumnya mencatat MAE {baseline:.2f}."
+                    )
+                    st.caption(
+                        f"RMSE {rmse:.2f} artikel. RMSE memberi bobot lebih besar pada kesalahan besar. Makin rendah kedua metrik, makin kecil kesalahan."
+                    )
+            elif view == "Judul serupa":
+                st.caption(
+                    "Hingga 30 pasangan terbaru pada hari UTC yang sama dengan kemiripan "
+                    "kosinus minimal 0,80. Periksa konteks sebelum menyimpulkan isu yang sama."
+                )
+                st.dataframe(
+                    result.rename(
+                        {
+                            "day": "Tanggal",
+                            "cnn": "CNN Indonesia",
+                            "tempo": "Tempo",
+                            "similarity": "Kemiripan",
+                        }
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+            else:
+                st.caption(
+                    "Persentase per media mencakup artikel yang belum terpetakan. "
+                    "Kategori diturunkan dari tag atau judul dengan kamus."
+                )
+                categories = sorted(set(result["category"].to_list()))
+                selected = st.multiselect(
+                    "Kategori yang ditampilkan", categories, default=categories
+                )
+                result = result.filter(result["category"].is_in(selected))
+                if result.is_empty():
+                    st.info("Pilih satu atau beberapa kategori.")
+                else:
+                    fig = go.Figure()
+                    for source in active:
+                        rows = result.filter(result["source"] == source)
+                        fig.add_bar(
+                            y=rows["category"].to_list(),
+                            x=rows["pct"].to_list(),
+                            name=source,
+                            marker_color=COLORS[source],
+                            orientation="h",
+                            hovertemplate="%{y} · %{x:.1f}%<extra>%{fullData.name}</extra>",
+                        )
+                    fig.update_layout(barmode="group")
+                    draw(
+                        fig,
+                        "Porsi kategori per media",
+                        "Porsi seluruh artikel (%)",
+                        "Kategori",
+                        max(300, 130 + len(selected) * 48),
+                    )
+                    st.caption(
+                        "Filter hanya mengubah kategori yang ditampilkan. Penyebut tetap seluruh artikel per media dalam periode pilihan."
+                    )
+                st.dataframe(
+                    result.rename(
+                        {
+                            "source": "Media",
+                            "category": "Kategori",
+                            "articles": "Artikel",
+                            "pct": "Porsi (%)",
+                        }
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
 st.divider()
 st.caption(
     "Jejak Liputan Indonesia  ·  Arsip Indonesia News oleh azizainunnajib  ·  CC BY-NC 4.0  ·  Satu artikel dapat memuat revisi dari berita sebelumnya."

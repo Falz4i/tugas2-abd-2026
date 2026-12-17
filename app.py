@@ -63,7 +63,18 @@ def pct(n):
     return f"{n:.1f}%".replace(".", ",")
 
 
+def show_test_period():
+    st.session_state.update(start=date(2020, 1, 1), end=date(2020, 5, 1))
+
+
 def reset():
+    for key in (
+        "analysis_mode",
+        "category_selection",
+        "archive_month",
+        "calendar_media",
+    ):
+        st.session_state.pop(key, None)
     st.session_state.update(media=list(MEDIA), start=MONTHS[0], end=MONTHS[-1])
 
 
@@ -129,7 +140,11 @@ background:#254961;border-radius:50%;margin-right:8px}
 [data-testid=stMain] [data-testid=stColumn]{min-width:calc(50% - 5px)!important;flex:1 1 45%!important}
 [data-testid=stMetric]{padding:11px 9px}
 [data-testid=stMetricLabel] p{font-size:.75rem}
-[data-baseweb=tab-list]{gap:1rem}}
+[data-baseweb=tab-list]{gap:clamp(.4rem,3vw,1rem)}
+[data-baseweb=tab] p{font-size:clamp(.75rem,3.4vw,.88rem)}
+[data-testid=stMetricLabel] p{white-space:normal;line-height:1.25}
+[data-testid=stMain] h3{font-size:1rem}
+[data-testid=stMain] [data-testid=stColumn]:only-child{flex-basis:100%!important}}
 </style>
 """)
 
@@ -148,6 +163,22 @@ with st.sidebar:
     )
     end = st.selectbox("Bulan akhir", MONTHS, index=None, format_func=label, key="end")
     st.button("Atur ulang filter", on_click=reset, width="stretch")
+    st.button(
+        "Periode uji · Jan–Mei 2020",
+        on_click=show_test_period,
+        width="stretch",
+        help="Sesuaikan rentang bulan untuk melihat prediksi di tab Analisis.",
+    )
+    with st.expander("Panduan dashboard"):
+        st.markdown("""
+**Tren** memperlihatkan volume per bulan. Ketuk legenda untuk menampilkan atau menyembunyikan media.
+
+**Perbandingan** memakai bulan saat kedua media memiliki rekaman untuk grafik porsi bersama.
+
+**Arsip** menyediakan contoh judul dan CSV bulanan. Sel kosong berarti cakupan arsip tidak tersedia.
+
+**Analisis** memuat kategori, judul serupa, dan prediksi. Gunakan tombol periode uji untuk meninjau model.
+""")
     st.divider()
     st.html('<div class="tag">Sumber data</div>')
     st.markdown(
@@ -175,7 +206,8 @@ if not media or start > end:
     st.stop()
 months = [m for m in MONTHS if start <= m <= end]
 try:
-    summary = monthly_summary(start, end, media, path=HF_ARCHIVE)
+    with st.spinner("Memuat ringkasan arsip…"):
+        summary = monthly_summary(start, end, media, path=HF_ARCHIVE)
     archive_path = HF_ARCHIVE
     st.sidebar.caption("Arsip utama · Hugging Face")
 except (duckdb.Error, OSError):
@@ -193,7 +225,9 @@ series = {s: [values[s, m] for m in months] for s in media}
 totals = {s: sum(v for v in seq if v) for s, seq in series.items()}
 total = sum(totals.values())
 if not total:
-    st.info("Tidak ada arsip pada pilihan ini. Coba media lain atau perluas periode.")
+    st.info(
+        "Tidak ada rekaman untuk pilihan ini. Gunakan Atur ulang filter atau pilih media dan bulan lain."
+    )
     st.stop()
 
 active = [s for s in media if totals[s]]
@@ -201,7 +235,11 @@ missing = sum(v is None for seq in series.values() for v in seq)
 full = [m for m in months if all(values[s, m] for s in media)]
 peak, who, when = max((v, s, m) for (s, m), v in values.items() if v)
 cols = st.columns(4)
-cols[0].metric("Artikel tercatat", num(total))
+cols[0].metric(
+    "Artikel tercatat",
+    num(total),
+    help="Jumlah rekaman artikel dari seluruh media dan bulan pilihan. Satu isu bisa diliput berkali-kali.",
+)
 for col, s in zip(cols[1:3], MEDIA):
     col.metric(
         s,
@@ -261,7 +299,9 @@ with trend:
             "Arahkan kursor atau ketuk titik untuk melihat jumlah artikel. Klik nama media pada legenda untuk menyembunyikan serinya."
         )
     with st.container(border=True):
-        focus = st.radio("Media pada peta kalender", active, horizontal=True)
+        focus = st.radio(
+            "Media pada peta kalender", active, horizontal=True, key="calendar_media"
+        )
         years = sorted({m.year for m in months})
         matrix = [
             [values.get((focus, date(y, i, 1))) for i in range(1, 13)] for y in years
@@ -413,6 +453,7 @@ with archive:
         "Bulan cuplikan",
         [m for m in reversed(months) if any(values[s, m] for s in active)],
         format_func=label,
+        key="archive_month",
     )
     try:
         titles = sample_titles(chosen, chosen, active, path=archive_path)
@@ -440,11 +481,15 @@ with archive:
     writer = csv.DictWriter(output, fieldnames=list(export[0]))
     writer.writeheader()
     writer.writerows(export)
+    st.caption(
+        f"{len(export)} baris · {len(media)} media · {len(months)} bulan · {num(total)} artikel"
+    )
     st.download_button(
         "Unduh ringkasan CSV",
         output.getvalue().encode("utf-8-sig"),
         file_name=f"liputan_{start:%Y-%m}_{end:%Y-%m}.csv",
         mime="text/csv",
+        on_click="ignore",
     )
     st.caption(
         "Sel kosong pada CSV menandai bulan tanpa rekaman. Filter bulan cuplikan hanya berlaku untuk tabel judul."
@@ -454,12 +499,17 @@ with analysis:
     view = st.selectbox(
         "Pilih analisis",
         ["Pilih tampilan", "Kategori", "Judul serupa", "Prediksi harian"],
+        key="analysis_mode",
     )
     if view != "Pilih tampilan":
         is_model = view == "Prediksi harian"
         local = LOCAL_FORECAST if is_model else LOCAL_DASHBOARD
         remote = HF_FORECAST if is_model else HF_DASHBOARD
-        if view == "Judul serupa" and len(active) < 2:
+        if is_model and end < date(2020, 1, 1):
+            st.info(
+                "Prediksi tersedia untuk 1 Januari–30 Mei 2020. Pilih Periode uji di panel filter untuk membuka rentang tersebut."
+            )
+        elif view == "Judul serupa" and len(active) < 2:
             st.info("Pilih kedua media untuk membandingkan judul.")
         else:
 
@@ -470,10 +520,14 @@ with analysis:
                 return query(start, end, active, path=path)
 
             try:
-                result = load_analysis(remote)
+                with st.spinner("Memuat hasil analisis…"):
+                    result = load_analysis(remote)
                 st.caption("Sumber analisis · Hugging Face")
             except (duckdb.Error, OSError):
-                result = load_analysis(local) if local.is_file() else None
+                try:
+                    result = load_analysis(local) if local.is_file() else None
+                except (duckdb.Error, OSError):
+                    result = None
                 if result is not None:
                     st.caption("Sumber analisis · salinan lokal")
             if result is None:
@@ -559,7 +613,10 @@ with analysis:
                 )
                 categories = sorted(set(result["category"].to_list()))
                 selected = st.multiselect(
-                    "Kategori yang ditampilkan", categories, default=categories
+                    "Kategori yang ditampilkan",
+                    categories,
+                    default=categories,
+                    key="category_selection",
                 )
                 result = result.filter(result["category"].is_in(selected))
                 if result.is_empty():

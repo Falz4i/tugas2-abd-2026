@@ -31,3 +31,9 @@ Port 18501 di laptop mengarah ke port 8501 dalam container. Buka [dashboard loka
 AppTest mengeksekusi app.py dari dalam image dan memilih ketiga tampilan dengan rentang bawaan. Semua analisis menunjukkan sumber Hugging Face. Tes ini memerlukan jaringan. Endpoint kesehatan hanya memeriksa proses server.
 
 Streamlit Community Cloud memakai branch main, app.py dan requirements.txt secara langsung. Image Docker ini hanya untuk pengujian lokal.
+
+## Verifikasi Streamlit Community Cloud
+
+Pada 18 Desember 2026, [Jejak Liputan Indonesia](https://jejak-liputan-indonesia.streamlit.app/) berhasil dijalankan dari `Falz4i/tugas2-abd-2026`, branch `main`, berkas `app.py` dan Python 3.12 tanpa menambahkan secrets. Opsi akses publik aktif. Pemeriksaan dilakukan melalui browser pemilik aplikasi.
+
+Dengan filter bawaan, aplikasi membaca 848.028 artikel dari Hugging Face. Tabel kategori dan pasangan judul tampil. Grafik prediksi menampilkan 151 hari uji per media. CNN Indonesia mencatat MAE 21,95 dan RMSE 31,72. Tempo mencatat MAE 20,96 dan RMSE 27,86. Nilai sesuai dengan [evaluasi lokal](forecast.md) setelah pembulatan.

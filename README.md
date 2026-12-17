@@ -93,7 +93,7 @@ Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
 
 ## Tautan Produk Data
 
-- **Live Dashboard (Streamlit Community Cloud):** Belum dirilis
+- **Live Dashboard (Streamlit Community Cloud):** [Jejak Liputan Indonesia](https://jejak-liputan-indonesia.streamlit.app/)
 - **Dataset Olahan (HuggingFace Datasets):** `https://huggingface.co/datasets/Falzz/jejak-liputan-indonesia`
 - **Video Demo (3–5 Menit):** Belum tersedia
 

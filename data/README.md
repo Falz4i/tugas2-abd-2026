@@ -131,7 +131,13 @@ Kueri mengembalikan `source`, `category`, `articles` dan `pct`. Persentase memak
 
 ## Rilis v2
 
-Berkas utama `v2/articles.parquet` memuat 848.028 artikel dengan kategori, waktu, dan vektor pencarian lintas media. Ukuran lokal 637.890.567 byte setelah kompresi Zstandard. Ambang 500 MB dinilai dari berkas ini sendiri. Jangan menjumlahkan salinan proyeksi maupun baris prediksi. [Kartu dataset](../docs/hf-card.md) memuat daftar kolom dan sumber.
+Berkas utama `v2/articles.parquet` memuat 848.028 artikel dengan kategori, waktu, dan vektor pencarian lintas media. Ukuran publik 637.890.567 byte setelah kompresi Zstandard. Ambang 500 MB dinilai dari berkas ini sendiri. Jangan menjumlahkan salinan proyeksi maupun baris prediksi. [Kartu dataset](../docs/hf-card.md) memuat daftar kolom dan sumber.
+
+### Bukti verifikasi publik
+
+[Rilis v2 yang diuji](https://huggingface.co/datasets/Falzz/jejak-liputan-indonesia/tree/d34bbe91e39e307cb6929f0dac35c3fe174851c9/v2) · [Berkas utama untuk verifikasi ukuran](https://huggingface.co/datasets/Falzz/jejak-liputan-indonesia/blob/d34bbe91e39e307cb6929f0dac35c3fe174851c9/v2/articles.parquet)
+
+Pada 18 Desember 2026, permintaan HTTP tanpa login untuk empat byte pertama setiap Parquet berhasil (206, PAR1). Ketiga checksum SHA-256 pada metadata Hugging Face cocok dengan berkas lokal. DuckDB membaca 848.028 artikel dengan waktu dan kategori terisi. Streamlit AppTest berjalan tanpa Parquet lokal dan menampilkan arsip, kategori, pasangan judul serta prediksi dari Hugging Face. Pengujian ini dilakukan sebelum deployment Streamlit Community Cloud.
 
 ### Indeks kemiripan
 

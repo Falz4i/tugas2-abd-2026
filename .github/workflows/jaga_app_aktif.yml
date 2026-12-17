@@ -11,9 +11,16 @@ on:
     - cron: "17 */6 * * *"      # menit 17 setiap 6 jam (UTC); hindari menit 0 yang paling padat
   workflow_dispatch:            # tombol "Run workflow" untuk uji manual
 
+permissions:
+  contents: read
+
+concurrency:
+  group: jejak-liputan-keepalive
+  cancel-in-progress: false
+
 jobs:
   kunjungi:
-    if: vars.STREAMLIT_URL != ''
+    if: github.repository == 'Falz4i/tugas2-abd-2026'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,6 +32,8 @@ jobs:
         run: |
           pip install playwright==1.65.3
           python -m playwright install --with-deps chromium
+      - name: Uji simulasi dashboard
+        run: python .github/scripts/uji_dashboard.py
       - name: Buka dashboard
         env:
           STREAMLIT_URL: ${{ vars.STREAMLIT_URL }}
@@ -35,4 +44,5 @@ jobs:
         with:
           name: gagal-bangun
           path: gagal_bangun.png
+          retention-days: 7
           if-no-files-found: ignore

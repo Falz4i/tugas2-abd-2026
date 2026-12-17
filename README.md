@@ -99,6 +99,16 @@ Kelompok 2 orang: salah satu anggota merangkap **Repo & Deploy Maintainer**.
 
 ---
 
+## Pemantauan dashboard
+
+[Workflow Jaga Dashboard Tetap Aktif](https://github.com/Falz4i/tugas2-abd-2026/actions/workflows/jaga_app_aktif.yml) membuka dashboard publik dengan Chromium setiap enam jam dari branch `main`. Jadwal `17 */6 * * *` setara dengan pukul 01.17, 07.17, 13.17 dan 19.17 WIB. Waktu mulai aktual bergantung pada antrean GitHub.
+
+Variabel repositori `STREAMLIT_URL` berisi `https://jejak-liputan-indonesia.streamlit.app/`. Untuk memeriksa ulang, buka workflow, pilih **Run workflow**, gunakan branch `main`, lalu periksa langkah **Buka dashboard**. [Uji manual 18 Desember 2026](https://github.com/Falz4i/tugas2-abd-2026/actions/runs/50129950862) berhasil pada versi awal di commit `077a95d`.
+
+Skrip pemeriksaan lanjutan menguji simulasi lokal sebelum membuka dashboard publik. Jika tombol bangun muncul, skrip menekannya dan menunggu hingga 180 detik. Pemeriksaan membutuhkan judul, sumber Hugging Face, angka 848.028 artikel pada filter bawaan, serta grafik yang terlihat. Saat memperbarui jumlah artikel atau domain, sesuaikan juga pemeriksaan dan simulasinya. Periksa log dan artefak `gagal-bangun` jika tersedia. Tangkapan layar kegagalan disimpan tujuh hari.
+
+Kunjungan berkala membantu mengurangi risiko aplikasi tidur. Gangguan server atau data tetap memerlukan pemeriksaan manual. Lihat [panduan langkah 8](docs/tutorial_deploy.md) untuk pemecahan masalah.
+
 ## Prasyarat dan Menjalankan Dashboard Secara Lokal
 
 ### 1. Menjalankan Langsung dengan Python (Lokal)

@@ -6,10 +6,24 @@ import itertools
 from datetime import date
 from statistics import median
 
+import duckdb
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.queries import DATASET, MEDIA, monthly_summary, sample_titles
+from src.queries import (
+    DATASET,
+    HF_ARCHIVE,
+    HF_DASHBOARD,
+    HF_FORECAST,
+    LOCAL_DASHBOARD,
+    LOCAL_FORECAST,
+    MEDIA,
+    category_summary,
+    forecast_summary,
+    monthly_summary,
+    related_titles,
+    sample_titles,
+)
 
 st.set_page_config(page_title="Jejak Liputan Indonesia", page_icon="🗞️", layout="wide")
 
@@ -120,16 +134,19 @@ if not media or start > end:
         else "Bulan awal harus sama atau lebih awal dari bulan akhir."
     )
     st.stop()
-if not DATASET.is_file():
-    st.info(
-        "Arsip lokal belum tersedia. Jalankan perintah berikut dari folder proyek, lalu muat ulang halaman."
-    )
-    st.code("python -m src.prepare_data", language="bash")
-    st.stop()
-
 months = [m for m in MONTHS if start <= m <= end]
-# Backend menyimpan hasil agregasi dan cuplikan dalam @st.cache_data.
-summary = monthly_summary(start, end, media)
+try:
+    summary = monthly_summary(start, end, media, path=HF_ARCHIVE)
+    archive_path = HF_ARCHIVE
+    st.sidebar.caption("Arsip utama · Hugging Face")
+except (duckdb.Error, OSError):
+    if not DATASET.is_file():
+        st.error("Arsip tidak dapat diakses. Periksa koneksi atau siapkan salinan lokal.")
+        st.code("python -m src.prepare_data", language="bash")
+        st.stop()
+    archive_path = DATASET
+    summary = monthly_summary(start, end, media, path=archive_path)
+    st.sidebar.warning("Hugging Face tidak terjangkau. Menggunakan arsip lokal.")
 values = {(r["source"], r["month"]): r["total"] or None for r in summary.to_dicts()}
 series = {s: [values[s, m] for m in months] for s in media}
 totals = {s: sum(v for v in seq if v) for s, seq in series.items()}
@@ -352,15 +369,20 @@ with archive:
         [m for m in reversed(months) if any(values[s, m] for s in active)],
         format_func=label,
     )
-    titles = sample_titles(chosen, chosen, active)
+    try:
+        titles = sample_titles(chosen, chosen, active, path=archive_path)
+    except (duckdb.Error, OSError):
+        st.warning("Cuplikan judul tidak tersedia. Coba lagi setelah koneksi pulih.")
+        titles = None
     st.caption("Maksimal 100 judul terbaru dalam bulan pilihan. Waktu dalam UTC.")
-    st.dataframe(
-        titles.rename(
-            {"published_at": "Terbit (UTC)", "source": "Media", "title": "Judul"}
-        ),
-        hide_index=True,
-        width="stretch",
-    )
+    if titles is not None:
+        st.dataframe(
+            titles.rename(
+                {"published_at": "Terbit (UTC)", "source": "Media", "title": "Judul"}
+            ),
+            hide_index=True,
+            width="stretch",
+        )
     st.subheader("Ringkasan seluruh periode")
     export = [
         {"Bulan": m.isoformat()[:7], "Media": s, "Artikel": values[s, m]}
@@ -382,6 +404,63 @@ with archive:
     st.caption(
         "Sel kosong pada CSV menandai bulan tanpa rekaman. Filter bulan cuplikan hanya berlaku untuk tabel judul."
     )
+st.subheader("Analisis lanjutan")
+view = st.selectbox("Pilih analisis", ["Pilih tampilan", "Kategori", "Judul serupa", "Prediksi harian"])
+if view != "Pilih tampilan":
+    is_model = view == "Prediksi harian"
+    local = LOCAL_FORECAST if is_model else LOCAL_DASHBOARD
+    remote = HF_FORECAST if is_model else HF_DASHBOARD
+    if view == "Judul serupa" and len(active) < 2:
+        st.info("Pilih kedua media untuk membandingkan judul.")
+    else:
+        def load_analysis(path):
+            if view == "Judul serupa":
+                return related_titles(start, end, path=path)
+            query = forecast_summary if is_model else category_summary
+            return query(start, end, active, path=path)
+
+        try:
+            result = load_analysis(remote)
+            st.caption("Sumber analisis · Hugging Face")
+        except (duckdb.Error, OSError):
+            result = load_analysis(local) if local.is_file() else None
+            if result is not None:
+                st.caption("Sumber analisis · salinan lokal")
+        if result is None:
+            st.info("Berkas analisis belum tersedia. Ringkasan utama tetap dapat digunakan.")
+        elif result.is_empty():
+            st.info("Tidak ada hasil. Periode uji mencakup Januari sampai Mei 2020."
+                    if is_model else "Tidak ada hasil untuk pilihan ini.")
+        elif is_model:
+            st.caption("Uji 1 Januari–30 Mei 2020 · seluruh kategori · artikel per hari")
+            for source in active:
+                rows = result.filter(result["source"] == source)
+                if rows.is_empty():
+                    continue
+                st.markdown(f"**{source}** · {rows['selected_model'][0].replace('_', ' ').title()}")
+                fig = go.Figure()
+                for column, name in [("actual", "Aktual"), ("prediction", "Prediksi"),
+                                     ("weekly_naive", "Minggu lalu")]:
+                    fig.add_scatter(x=rows["day"].to_list(), y=rows[column].to_list(),
+                                    name=name, mode="lines")
+                fig.update_layout(title=f"Volume berita harian · {source}",
+                                  xaxis_title="Tanggal UTC", yaxis_title="Artikel")
+                st.plotly_chart(fig, width="stretch")
+                mae = rows["error"].abs().mean()
+                rmse = (rows["error"] ** 2).mean() ** 0.5
+                st.caption(f"{rows.height} hari terpilih · MAE {mae:.2f} · RMSE {rmse:.2f}")
+        elif view == "Judul serupa":
+            st.caption("Hingga 30 pasangan terbaru pada hari UTC yang sama dengan kemiripan "
+                       "kosinus minimal 0,80. Periksa konteks sebelum menyimpulkan isu yang sama.")
+            st.dataframe(result.rename({"day": "Tanggal", "cnn": "CNN Indonesia",
+                                        "tempo": "Tempo", "similarity": "Kemiripan"}),
+                         hide_index=True, width="stretch")
+        else:
+            st.caption("Persentase per media mencakup artikel yang belum terpetakan. "
+                       "Kategori diturunkan dari tag atau judul dengan kamus.")
+            st.dataframe(result.rename({"source": "Media", "category": "Kategori",
+                                        "articles": "Artikel", "pct": "Porsi (%)"}),
+                         hide_index=True, width="stretch")
 st.divider()
 st.caption(
     "Jejak Liputan Indonesia  ·  Arsip Indonesia News oleh azizainunnajib  ·  CC BY-NC 4.0  ·  Satu artikel dapat memuat revisi dari berita sebelumnya."

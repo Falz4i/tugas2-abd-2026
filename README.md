@@ -2,7 +2,7 @@
 
 Dashboard perbandingan liputan CNN Indonesia dan Tempo pada 2014–2020 untuk Tugas 2 Analisis Big Data. [Arsitektur](docs/architecture.md) · [Sumber dan persiapan data](data/README.md)
 
-**Status pengembangan.** Dashboard menggunakan arsip lokal. [Evaluasi prediksi volume harian](docs/forecast.md) mencakup 151 hari uji per media. Jalankan `python -m src.forecast` setelah menyiapkan Parquet ringkas. Grafik hasil model, integrasi data jarak jauh dan deployment masih perlu diselesaikan.
+**Sumber dashboard.** DuckDB membaca arsip dari Hugging Face melalui `hf://` dan memakai salinan lokal jika sumber daring tidak dapat dijangkau. Menu Analisis lanjutan menyediakan kategori, judul serupa dan [evaluasi prediksi harian](docs/forecast.md) jika berkas terkait tersedia. Lihat [prosedur dan verifikasi rilis v2](data/README.md#rilis-v2).
 
 ---
 

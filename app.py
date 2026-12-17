@@ -97,6 +97,88 @@ def draw(fig, title, x, y, height=320):
     st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
 
+def decimal(value):
+    return f"{value:.2f}".replace(".", ",")
+
+
+def evaluate(source, rows):
+    """Bandingkan prediksi dan volume tujuh hari lalu pada hari uji yang sama."""
+    errors = rows["prediction"] - rows["actual"]
+    mae = errors.abs().mean()
+    rmse = (errors**2).mean() ** 0.5
+    baseline = (rows["actual"] - rows["weekly_naive"]).abs().mean()
+    model = rows["selected_model"][0].replace("_", " ").title()
+    st.subheader(f"{source} · {model}")
+    st.caption(
+        f"{rows['day'].min():%d/%m/%Y} – {rows['day'].max():%d/%m/%Y} · {rows.height} hari uji · UTC"
+    )
+    left, middle, right = st.columns(3)
+    left.metric(
+        "MAE model",
+        decimal(mae),
+        help="Rata-rata selisih absolut dalam artikel per hari.",
+    )
+    middle.metric(
+        "MAE pembanding",
+        decimal(baseline),
+        help="Prediksi memakai jumlah artikel tujuh hari sebelumnya.",
+    )
+    right.metric(
+        "RMSE model",
+        decimal(rmse),
+        help="Akar rata-rata kuadrat kesalahan. Kesalahan besar mendapat bobot lebih tinggi.",
+    )
+    if baseline and abs(mae - baseline) >= 0.005:
+        direction = "lebih rendah" if mae < baseline else "lebih tinggi"
+        change = abs(baseline - mae) / baseline * 100
+        st.write(
+            f"MAE {model} **{decimal(change)}% {direction}** dibanding prediksi berdasarkan volume tujuh hari sebelumnya. "
+            f"Selisih kedua MAE sebesar {decimal(abs(baseline - mae))} artikel per hari."
+        )
+    elif baseline:
+        st.write("Selisih MAE kedua metode kurang dari 0,005 artikel per hari.")
+    else:
+        st.write("MAE pembanding nol. Persentase perubahan tidak terdefinisi.")
+    bars = go.Figure(
+        go.Bar(
+            x=[model, "Tujuh hari lalu"],
+            y=[mae, baseline],
+            marker_color=[COLORS[source], "#75899B"],
+            width=0.48,
+            text=[decimal(mae), decimal(baseline)],
+            textposition="auto",
+            hovertemplate="%{x} · %{y:.2f} artikel<extra></extra>",
+        )
+    )
+    bars.update_yaxes(rangemode="tozero")
+    draw(bars, f"Kesalahan rata-rata · {source}", "Metode", "MAE (artikel)", 245)
+    hist = go.Figure(
+        go.Histogram(
+            x=errors.to_list(),
+            nbinsx=18,
+            marker_color=COLORS[source],
+            hovertemplate="%{x} artikel · %{y} hari<extra></extra>",
+        )
+    )
+    hist.add_vline(x=0, line_dash="dot", line_color=INK)
+    hist.update_layout(bargap=0.08)
+    draw(
+        hist,
+        f"Sebaran kesalahan · {source}",
+        "Prediksi dikurangi aktual (artikel)",
+        "Hari",
+        265,
+    )
+    pos = int((errors > 0).sum())
+    neg = int((errors < 0).sum())
+    worst = errors.abs().arg_max()
+    st.write(
+        f"Prediksi melebihi aktual pada **{pos} hari**, lebih rendah pada **{neg} hari**, "
+        f"dan tepat pada {rows.height - pos - neg} hari. Selisih absolut terbesar mencapai "
+        f"**{decimal(abs(errors[worst]))} artikel** pada {rows['day'][worst]:%d/%m/%Y}."
+    )
+
+
 st.html("""
 <style>
 .block-container{max-width:1440px;padding:4rem clamp(1.1rem,4vw,4rem) 3rem}
@@ -293,7 +375,7 @@ with trend:
         draw(fig, "Volume liputan per bulan", "Bulan terbit", "Artikel", 325)
         st.write(
             f"**Puncak bulanan.** {who} mencatat {num(peak)} artikel pada {label(when)}, "
-            "jumlah tertinggi untuk satu media dalam pilihan ini."
+            f"setara {pct(100 * peak / totals[who])} dari seluruh artikel {who} dalam periode pilihan."
         )
         st.caption(
             "Arahkan kursor atau ketuk titik untuk melihat jumlah artikel. Klik nama media pada legenda untuk menyembunyikan serinya."
@@ -332,7 +414,7 @@ with trend:
         st.write(
             f"**Cakupan {focus}.** Ada arsip pada {len(observed)} dari {len(months)} bulan pilihan. "
             f"Median volumenya {num(median(observed))} artikel per bulan teramati. "
-            "Kotak kosong berada di luar pilihan atau tanpa rekaman."
+            "Bulan tanpa rekaman dikeluarkan dari median agar celah arsip tidak dihitung sebagai nol."
         )
     with st.container(border=True):
         fig = go.Figure()
@@ -358,7 +440,7 @@ with trend:
             direction = "bertambah" if delta > 0 else "berkurang"
             st.write(
                 f"**Perubahan terbesar.** Pada {label(m)}, volume {s} {direction} {num(size)} artikel "
-                "dibanding bulan sebelumnya."
+                f"dibanding bulan sebelumnya ({pct(100 * size / (values[s, m] - delta))} dari volume bulan sebelumnya)."
                 if size
                 else "Volume pada seluruh pasangan bulan teramati tetap."
             )
@@ -402,7 +484,7 @@ with comparison:
             )
         draw(fig, "Sebaran volume bulanan", "Media", "Artikel per bulan")
         detail = " · ".join(
-            f"{s} {num(min(seq))}–{num(max(seq))}"
+            f"{s} {num(min(seq))}–{num(max(seq))} (median {num(median(seq))})"
             for s in active
             for seq in [[v for v in series[s] if v]]
         )
@@ -439,6 +521,10 @@ with comparison:
                 f"**Bulan dengan arsip kedua media.** Dari {len(full)} bulan dengan rekaman kedua media, "
                 f"CNN Indonesia memiliki lebih banyak artikel pada {wins} bulan dan Tempo pada "
                 f"{len(full) - wins - ties} bulan. Jumlahnya sama pada {ties} bulan."
+            )
+            gap = sum(values[b, m] - values[a, m] for m in full) / len(full)
+            st.write(
+                f"Rata-rata selisih bulanan Tempo dikurangi CNN Indonesia pada periode bersama adalah **{decimal(gap)} artikel**."
             )
             st.caption(
                 "Porsi dihitung dari gabungan artikel kedua media per bulan. Cakupan hari dalam bulan dapat berbeda."
@@ -548,9 +634,7 @@ with analysis:
                     rows = result.filter(result["source"] == source)
                     if rows.is_empty():
                         continue
-                    st.markdown(
-                        f"**{source}** · {rows['selected_model'][0].replace('_', ' ').title()}"
-                    )
+                    evaluate(source, rows)
                     fig = go.Figure()
                     for column, name in [
                         ("actual", "Aktual"),
@@ -579,16 +663,10 @@ with analysis:
                         "Tanggal UTC",
                         "Artikel",
                     )
-                    mae = rows["error"].abs().mean()
-                    rmse = (rows["error"] ** 2).mean() ** 0.5
-                    baseline = (rows["actual"] - rows["weekly_naive"]).abs().mean()
-                    st.write(
-                        f"Selama **{rows.height} hari uji**, rata-rata selisih absolut prediksi {source} sebesar **{mae:.2f} artikel per hari**. "
-                        f"Pembanding yang memakai volume tujuh hari sebelumnya mencatat MAE {baseline:.2f}."
-                    )
-                    st.caption(
-                        f"RMSE {rmse:.2f} artikel. RMSE memberi bobot lebih besar pada kesalahan besar. Makin rendah kedua metrik, makin kecil kesalahan."
-                    )
+                st.caption(
+                    "Evaluasi mencakup hari uji yang tersedia untuk semua kategori. "
+                    "Perubahan cakupan arsip dapat memengaruhi volume. Performa periode ini tidak menjamin hasil pada periode berikutnya."
+                )
             elif view == "Judul serupa":
                 st.caption(
                     "Hingga 30 pasangan terbaru pada hari UTC yang sama dengan kemiripan "

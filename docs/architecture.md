@@ -8,7 +8,7 @@
 
 ## Penyesuaian untuk rilis
 
-Proposal ini mencatat rancangan awal dan kueri lokal. Pada rilis, pemrosesan kata kunci dilakukan secara offline. Pengguna memilih hasil yang sudah tersimpan di Parquet. Analitik lanjutan dan evaluasinya masih perlu ditetapkan.
+Proposal ini mencatat rancangan awal dan kueri lokal. Pada rilis, pemrosesan kata kunci dilakukan secara offline. Pengguna memilih hasil yang sudah tersimpan di Parquet. Untuk [prediksi volume harian](forecast.md), DuckDB menghitung artikel per media per tanggal dari Parquet ringkas. Ridge dan Random Forest dilatih secara offline. Hasil validasi dan uji disimpan dalam Parquet terpisah untuk grafik evaluasi.
 
 ## 1. Masalah, pengguna, dan manfaat
 

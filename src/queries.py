@@ -8,6 +8,7 @@ import streamlit as st
 
 DATASET = Path(__file__).resolve().parents[1] / "data/processed/jejak_liputan.parquet"
 MEDIA = ("CNN Indonesia", "Tempo")
+CATEGORY_DATASET = DATASET.with_name("jejak_liputan_kategori.parquet")
 
 
 def _parameters(start, end, sources, keyword, path):
@@ -78,4 +79,22 @@ def sample_titles(start: date, end: date, sources=MEDIA, keyword="", path=DATASE
           AND contains(lower(title), $term)
         ORDER BY published_at DESC, source, title
         LIMIT 100
+    """, params)
+
+
+def category_summary(start: date, end: date, sources=MEDIA, path=CATEGORY_DATASET):
+    """Jumlah dan porsi per media dalam periode, termasuk kategori belum terpetakan."""
+    params = _parameters(start, end, sources, "", path)
+    del params["term"]
+    return _read("""
+        WITH counts AS (
+            SELECT source, category, count(*) AS articles
+            FROM read_parquet($file)
+            WHERE month BETWEEN $start AND $end
+              AND source IN (SELECT unnest(CAST($sources AS VARCHAR[])))
+            GROUP BY source, category
+        )
+        SELECT source, category, articles,
+               100.0 * articles / sum(articles) OVER (PARTITION BY source) AS pct
+        FROM counts ORDER BY source, articles DESC, category
     """, params)

@@ -92,3 +92,41 @@ python -m src.audit_data --source "../../tugas1-abd-2026/data/processed/indonesi
 [Metadata Kaggle](https://www.kaggle.com/api/v1/datasets/view/azizainunnajib/indonesia-news) dan kartu dataset Hugging Face mencantumkan CC BY-NC 4.0. Pertahankan atribusi dan catatan perubahan. Periksa hak atas isi artikel serta risiko data pribadi sebelum membagikan teks lengkap.
 
 **Batas bukti skala.** Sumber mentah berukuran 2.162.503.032 byte dan Parquet bersih lokal 639.603.850 byte. Rilis publik hanya 26.035.873 byte dengan 848.028 artikel. Tautan ini sendiri belum memenuhi ambang [rubrik skala data](../README.md#penilaian). Konfirmasikan penerimaan bukti sumber dan pipeline dengan dosen atau pilih data yang memenuhi ambang dan boleh dipublikasikan.
+
+## Kategori berita offline
+
+Dari akar repositori, siapkan Parquet bersih hasil notebook `02_data_cleaning.ipynb` Tugas 1. Berkas publik empat kolom tidak memiliki `tags` dan `tags_missing` yang dibutuhkan untuk membangun kategori.
+
+```powershell
+python -m src.build_categories --source "../../tugas1-abd-2026/data/processed/indonesia_news_clean.parquet"
+```
+
+Perintah menghasilkan `data/processed/jejak_liputan_kategori.parquet`. Rilis lama tetap tersedia. DuckDB memakai dua thread dan batas pengelola memori 512 MB dengan ruang sementara di disk. Pipeline membaca kolom yang dibutuhkan, memeriksa metadata wajib, jumlah artikel masing-masing media serta bulan, lalu mengganti keluaran hanya setelah validasi berhasil.
+
+### Cara membaca hasil
+
+Setiap artikel mendapat satu label dari [kamus kategori](../src/build_categories.py). Pipeline mencari istilah utuh pertama dari kiri pada tag tanpa membedakan kapitalisasi. Untuk istilah yang mulai di posisi sama, frasa terpanjang didahulukan. Jika tag hilang atau tidak cocok, pipeline memeriksa judul. Urutan tag bisa memengaruhi hasil pada artikel lintas isu. Nama orang atau negara saja tidak cukup untuk menyimpulkan topik.
+
+Empat kolom lama tetap tersedia. Kolom tambahan adalah `category` (12 topik atau Belum terpetakan), `category_source` (tag, judul, atau tanpa kecocokan) dan `category_term` (istilah yang cocok atau string kosong). Teks lengkap dan daftar tag tidak disalin ke keluaran.
+
+| Media | Dari tag | Dari judul | Belum terpetakan | Cakupan |
+|---|---:|---:|---:|---:|
+| CNN Indonesia | 218.186 | 41.691 | 72.567 | 78,17% |
+| Tempo | 346.647 | 48.449 | 120.488 | 76,63% |
+| Total | 564.833 | 90.140 | 193.055 | 77,23% |
+
+Cakupan mengukur proporsi artikel dengan kecocokan kamus. Ketepatan label belum diuji dengan sampel beranotasi manusia. Istilah ambigu dan perbedaan praktik pemberian tag antar media dapat memengaruhi perbandingan. Kategori ini merupakan metadata turunan untuk eksplorasi dan belum memenuhi komponen pelatihan serta evaluasi model.
+
+### Kueri untuk dashboard
+
+```python
+from datetime import date
+from src.queries import category_summary
+
+hasil = category_summary(date(2014, 8, 1), date(2020, 5, 31))
+print(hasil)
+```
+
+Kueri mengembalikan `source`, `category`, `articles` dan `pct`. Persentase memakai semua artikel per media pada rentang bulan inklusif, termasuk yang belum terpetakan. Kombinasi tanpa data tidak menghasilkan baris. Pada seluruh arsip, total per media cocok dengan 332.444 dan 515.584 artikel. Perbandingan dua arah pada media, waktu dan judul dengan sumber bersih juga cocok, termasuk jumlah kemunculan setiap baris.
+
+Keluaran kategori masih lokal dan diabaikan Git. Dashboard lama tetap menggunakan rilis empat kolom. Sebelum mengaktifkan filter kategori di lingkungan publik, siapkan akses ke rilis kategori yang telah ditinjau.

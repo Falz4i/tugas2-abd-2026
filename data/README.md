@@ -38,6 +38,32 @@ python -m pip install -r requirements.txt
 python -m src.prepare_data
 ```
 
+## Membersihkan CSV asli di Tugas 2
+
+Unduh Indonesia News dari tautan Kaggle di atas dan ekstrak ketiga CSV ke `data/raw/archive/`. Jalankan perintah berikut dari akar repo setelah menginstal dependensi. Opsi `--raw` juga menerima lokasi folder CSV lain. Jalur ini dapat dijalankan tanpa notebook Tugas 1.
+
+```powershell
+python -m src.clean_news --raw data/raw/archive
+python -m src.prepare_data --source data/processed/indonesia_news_clean.parquet --output data/processed/rebuilt.parquet
+python -m src.build_categories --source data/processed/indonesia_news_clean.parquet --output data/processed/categories_check.parquet
+```
+
+Arsip bersih memuat isi artikel dan tag. Simpan secara lokal di `data/processed/` dan jangan unggah ke Git atau Hugging Face. Proyeksi dan kategori di atas memakai nama terpisah agar rilis dashboard tetap utuh. Untuk membandingkan proyeksi dengan rilis resmi, jalankan `python -m src.prepare_data` lalu `python -m src.audit_data --source data/processed/indonesia_news_clean.parquet`. Kompresi dan pembagian blok dapat mengubah checksum meskipun baris sama.
+
+| Tahap | Baris tersisa | Dikeluarkan |
+|---|---:|---:|
+| Tiga CSV | 988.814 | 0 |
+| Judul dan isi terisi setelah normalisasi spasi | 974.501 | 14.313 |
+| Waktu Unix milidetik valid, 2014–2020 UTC | 974.497 | 4 |
+| Isi minimal 100 karakter | 967.113 | 7.384 |
+| Deduplikasi | 848.028 | 119.085 |
+
+Polars membaca CSV secara bertahap dan menulis Parquet sementara. Tag kosong menjadi `Tidak diketahui` dengan penanda `tags_missing`. DuckDB menghitung kuartil panjang isi per media sebelum deduplikasi dengan batas memori 1 GB untuk koneksinya. Artikel di luar pagar 1,5 IQR tetap disimpan dengan penanda. Batas memori itu tidak mencakup Polars.
+
+Untuk kombinasi media, judul ternormalisasi dan SHA-256 isi yang sama, skrip mengambil kemunculan pertama menurut urutan `cnn.csv`, `tempo.csv`, `tempo010619310520.csv` dan posisi baris. Judul sama dengan isi berbeda tetap dipertahankan. Validasi jumlah per media dan keunikan dilakukan sebelum mengganti keluaran. Proyeksi dashboard diproses per 32.768 baris.
+
+Pada pengujian 18 Desember 2026, seluruh 14 kolom arsip bersih cocok dengan hasil Tugas 1 dan keempat kolom proyeksi cocok dengan unduhan resmi, termasuk urutan 848.028 baris. Jalankan `python -m pytest -q tests/test_clean_news.py` untuk menguji aturan pada data sintetis tanpa mengunduh CSV.
+
 ## Membuat ulang dari data Tugas 1
 
 Untuk memakai sumber lokal, gunakan Parquet bersih yang dihasilkan notebook pembersihan Tugas 1. Skrip memilih kolom, membentuk bulan UTC, dan memeriksa jumlah artikel per media sebelum mengganti berkas keluaran.

@@ -2,7 +2,7 @@
 
 Dashboard perbandingan liputan CNN Indonesia dan Tempo pada 2014–2020 untuk Tugas 2 Analisis Big Data. [Arsitektur](docs/architecture.md) · [Sumber dan persiapan data](data/README.md)
 
-**Status pengembangan.** Kueri berita sudah berjalan dengan Parquet lokal. Antarmuka masih memakai data contoh. Integrasi data jarak jauh, evaluasi model dan deployment belum selesai.
+**Status pengembangan.** Dashboard menggunakan arsip lokal. [Evaluasi prediksi volume harian](docs/forecast.md) mencakup 151 hari uji per media. Jalankan `python -m src.forecast` setelah menyiapkan Parquet ringkas. Grafik hasil model, integrasi data jarak jauh dan deployment masih perlu diselesaikan.
 
 ---
 

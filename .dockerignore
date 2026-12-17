@@ -1,0 +1,12 @@
+**
+!app.py
+!requirements.txt
+!src/
+src/*
+!src/*.py
+!.streamlit/
+.streamlit/*
+!.streamlit/config.toml
+!scripts/
+scripts/*
+!scripts/check_dashboard.py

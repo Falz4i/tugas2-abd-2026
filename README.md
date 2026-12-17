@@ -111,10 +111,13 @@ Akses dashboard di browser melalui: `http://localhost:8501`
 ### 2. Menjalankan di Lingkungan Docker (bukti reprodusibilitas)
 ```bash
 docker build -t bigdata-dashboard .
-docker run -p 8501:8501 bigdata-dashboard
+docker run -d --name jejak-liputan-pr7 -p 127.0.0.1:18501:8501 bigdata-dashboard
+docker exec jejak-liputan-pr7 python -m scripts.check_dashboard
 ```
 
 ---
+
+Buka [dashboard Docker lokal](http://127.0.0.1:18501). [Hasil pengujian dan cara menjalankan ulang](docs/docker-test.md).
 
 ## Deploy dan CI/CD
 

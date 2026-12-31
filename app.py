@@ -347,7 +347,12 @@ trend, comparison, archive, analysis = st.tabs(
     ["Tren", "Perbandingan", "Arsip", "Analisis"]
 )
 ticks = [label(m) for m in months]
-with trend:
+
+
+# Cache terbatas pada tampilan tanpa widget. Nilai agregat masuk ke kunci
+# agar perubahan data pada periode yang sama menghasilkan grafik baru.
+@st.cache_data(max_entries=16, ttl=1800, show_spinner=False)
+def render_volume(ticks, active, series, totals, peak, who, when):
     with st.container(border=True):
         fig = go.Figure()
         for s in active:
@@ -356,7 +361,7 @@ with trend:
                 y=series[s],
                 name=s,
                 mode="lines+markers",
-                marker_size=4 if len(months) > 20 else 7,
+                marker_size=4 if len(ticks) > 20 else 7,
                 fill="tozeroy" if all(series[s]) else None,
                 fillcolor="rgba(0,123,118,.055)"
                 if s == MEDIA[0]
@@ -380,6 +385,10 @@ with trend:
         st.caption(
             "Arahkan kursor atau ketuk titik untuk melihat jumlah artikel. Klik nama media pada legenda untuk menyembunyikan serinya."
         )
+
+
+@st.fragment
+def render_calendar(months, active, series, values):
     with st.container(border=True):
         focus = st.radio(
             "Media pada peta kalender", active, horizontal=True, key="calendar_media"
@@ -416,6 +425,10 @@ with trend:
             f"Median volumenya {num(median(observed))} artikel per bulan teramati. "
             "Bulan tanpa rekaman dikeluarkan dari median agar celah arsip tidak dihitung sebagai nol."
         )
+
+
+@st.cache_data(max_entries=16, ttl=1800, show_spinner=False)
+def render_changes(months, ticks, active, series, values):
     with st.container(border=True):
         fig = go.Figure()
         changes = []
@@ -453,7 +466,10 @@ with trend:
             )
 
 
-with comparison:
+@st.cache_data(max_entries=16, ttl=1800, show_spinner=False)
+def render_comparison(
+    media, active, totals, total, series, full, values, months, ticks
+):
     with st.container(border=True):
         fig = go.Figure(
             go.Bar(
@@ -533,7 +549,10 @@ with comparison:
             st.info(
                 "Pilih kedua media dan periode dengan arsip yang beririsan untuk membandingkan porsi."
             )
-with archive:
+
+
+@st.fragment
+def render_titles(months, active, values, archive_path):
     st.subheader("Cuplikan judul")
     chosen = st.selectbox(
         "Bulan cuplikan",
@@ -555,32 +574,43 @@ with archive:
             hide_index=True,
             width="stretch",
         )
-    st.subheader("Ringkasan seluruh periode")
-    export = [
-        {"Bulan": m.isoformat()[:7], "Media": s, "Artikel": values[s, m]}
-        for m in months
-        for s in media
-    ]
-    st.dataframe(export, hide_index=True, width="stretch", height=230)
 
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=list(export[0]))
-    writer.writeheader()
-    writer.writerows(export)
-    st.caption(
-        f"{len(export)} baris · {len(media)} media · {len(months)} bulan · {num(total)} artikel"
+
+@st.cache_data(max_entries=16, ttl=1800, show_spinner=False)
+def render_model(source, rows):
+    evaluate(source, rows)
+    fig = go.Figure()
+    for column, name in [
+        ("actual", "Aktual"),
+        ("prediction", "Prediksi"),
+        ("weekly_naive", "Minggu lalu"),
+    ]:
+        fig.add_scatter(
+            x=rows["day"].to_list(),
+            y=rows[column].to_list(),
+            name=name,
+            mode="lines",
+        )
+    for trace, color, dash in zip(
+        fig.data,
+        [INK, COLORS[source], "#8599AB"],
+        ["solid", "dash", "dot"],
+    ):
+        trace.update(
+            line=dict(color=color, dash=dash, width=2),
+            hovertemplate="%{y:,.1f}<extra>%{fullData.name}</extra>",
+        )
+    fig.update_layout(hovermode="x unified")
+    draw(
+        fig,
+        f"Volume berita harian · {source}",
+        "Tanggal UTC",
+        "Artikel",
     )
-    st.download_button(
-        "Unduh ringkasan CSV",
-        output.getvalue().encode("utf-8-sig"),
-        file_name=f"liputan_{start:%Y-%m}_{end:%Y-%m}.csv",
-        mime="text/csv",
-        on_click="ignore",
-    )
-    st.caption(
-        "Sel kosong pada CSV menandai bulan tanpa rekaman. Filter bulan cuplikan hanya berlaku untuk tabel judul."
-    )
-with analysis:
+
+
+@st.fragment
+def render_analysis(start, end, active):
     st.subheader("Analisis lanjutan")
     view = st.selectbox(
         "Pilih analisis",
@@ -634,35 +664,7 @@ with analysis:
                     rows = result.filter(result["source"] == source)
                     if rows.is_empty():
                         continue
-                    evaluate(source, rows)
-                    fig = go.Figure()
-                    for column, name in [
-                        ("actual", "Aktual"),
-                        ("prediction", "Prediksi"),
-                        ("weekly_naive", "Minggu lalu"),
-                    ]:
-                        fig.add_scatter(
-                            x=rows["day"].to_list(),
-                            y=rows[column].to_list(),
-                            name=name,
-                            mode="lines",
-                        )
-                    for trace, color, dash in zip(
-                        fig.data,
-                        [INK, COLORS[source], "#8599AB"],
-                        ["solid", "dash", "dot"],
-                    ):
-                        trace.update(
-                            line=dict(color=color, dash=dash, width=2),
-                            hovertemplate="%{y:,.1f}<extra>%{fullData.name}</extra>",
-                        )
-                    fig.update_layout(hovermode="x unified")
-                    draw(
-                        fig,
-                        f"Volume berita harian · {source}",
-                        "Tanggal UTC",
-                        "Artikel",
-                    )
+                    render_model(source, rows)
                 st.caption(
                     "Evaluasi mencakup hari uji yang tersedia untuk semua kategori. "
                     "Perubahan cakupan arsip dapat memengaruhi volume. Performa periode ini tidak menjamin hasil pada periode berikutnya."
@@ -734,6 +736,46 @@ with analysis:
                     hide_index=True,
                     width="stretch",
                 )
+
+
+with trend:
+    render_volume(ticks, active, series, totals, peak, who, when)
+    render_calendar(months, active, series, values)
+    render_changes(months, ticks, active, series, values)
+
+with comparison:
+    render_comparison(media, active, totals, total, series, full, values, months, ticks)
+
+with archive:
+    render_titles(months, active, values, archive_path)
+    st.subheader("Ringkasan seluruh periode")
+    export = [
+        {"Bulan": m.isoformat()[:7], "Media": s, "Artikel": values[s, m]}
+        for m in months
+        for s in media
+    ]
+    st.dataframe(export, hide_index=True, width="stretch", height=230)
+
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=list(export[0]))
+    writer.writeheader()
+    writer.writerows(export)
+    st.caption(
+        f"{len(export)} baris · {len(media)} media · {len(months)} bulan · {num(total)} artikel"
+    )
+    st.download_button(
+        "Unduh ringkasan CSV",
+        output.getvalue().encode("utf-8-sig"),
+        file_name=f"liputan_{start:%Y-%m}_{end:%Y-%m}.csv",
+        mime="text/csv",
+        on_click="ignore",
+    )
+    st.caption(
+        "Sel kosong pada CSV menandai bulan tanpa rekaman. Filter bulan cuplikan hanya berlaku untuk tabel judul."
+    )
+with analysis:
+    render_analysis(start, end, active)
+
 st.divider()
 st.caption(
     "Jejak Liputan Indonesia  ·  Arsip Indonesia News oleh azizainunnajib  ·  CC BY-NC 4.0  ·  Satu artikel dapat memuat revisi dari berita sebelumnya."

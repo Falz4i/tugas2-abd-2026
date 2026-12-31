@@ -106,3 +106,54 @@ def test_analysis_transition(dashboard_url):
             expect(loading).not_to_be_visible()
             expect(notice).not_to_be_visible()
         browser.close()
+
+
+@pytest.mark.skipif(not os.getenv("TEST_BROWSER_CHANNEL"), reason="Uji browser opsional")
+def test_mobile_layout(dashboard_url):
+    """Periksa kartu, navigasi sentuh, dan ukuran grafik setelah rotasi."""
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.environ["TEST_BROWSER_CHANNEL"])
+        page = browser.new_page(viewport={"width": 320, "height": 840}, has_touch=True)
+        page.goto(dashboard_url)
+        metrics = page.get_by_test_id("stMetricValue")
+        expect(metrics).to_have_count(4, timeout=20000)
+        page.evaluate("document.fonts.ready")
+        tabs = page.get_by_role("tab")
+        expect(tabs).to_have_count(4)
+        for width in (320, 360, 390, 768, 1366):
+            page.set_viewport_size({"width": width, "height": 840})
+            positions = metrics.evaluate_all(
+                "els => els.map(e => Math.round(e.getBoundingClientRect().top))"
+            )
+            assert positions[0] == positions[1] and positions[2] == positions[3], width
+            assert len(set(positions)) == (2 if width <= 800 else 1), width
+            for selector in (
+                '[data-testid="stMetricLabel"] p',
+                '[data-testid="stMetricValue"]',
+                '[role="tablist"]',
+            ):
+                assert page.locator(selector).evaluate_all(
+                    "els => els.length && els.every(e => e.scrollWidth <= e.clientWidth + 1)"
+                ), (width, selector)
+            if width <= 800:
+                assert tabs.evaluate_all(
+                    "els => els.every(e => e.offsetHeight >= 44 && e.offsetWidth >= 44)"
+                ), width
+
+        page.set_viewport_size({"width": 320, "height": 840})
+        for name in ("Perbandingan", "Arsip", "Analisis", "Tren"):
+            page.get_by_role("tab", name=name, exact=True).tap()
+            expect(page.get_by_role("tabpanel", name=name)).to_be_visible()
+        page.wait_for_function("""
+            () => {
+                const plots = [...document.querySelectorAll('svg.main-svg')]
+                    .filter(e => e.getBoundingClientRect().width > 0);
+                return plots.length && plots.every(e => {
+                    const r = e.getBoundingClientRect();
+                    return r.left >= 0 && r.right <= innerWidth + 1;
+                });
+            }
+        """, timeout=5000)
+        browser.close()

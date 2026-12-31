@@ -267,7 +267,7 @@ transform:rotate(32deg) skew(14deg);mask-image:linear-gradient(to left,black,tra
 .tag{color:#356075}
 [data-testid=stMetric],[data-testid=stVerticalBlockBorderWrapper][data-border=true],
 [data-testid=stLayoutWrapper]:has(>div>div[data-testid=stVerticalBlock]){font-variant-numeric:tabular-nums}
-[data-testid=stMetric]{background:white;border:1px solid #dfe7ec;
+[data-testid=stMetric]{container-type:inline-size;background:white;border:1px solid #dfe7ec;
 border-radius:14px;padding:14px 18px;box-shadow:0 3px 9px #16314505}
 [data-testid=stMetricLabel] p{color:#496174;font-size:.86rem;font-weight:550}
 [data-testid=stMetricValue]{font-weight:650;letter-spacing:-.035em;font-size:clamp(1.45rem,2.3vw,2.25rem)}
@@ -293,7 +293,12 @@ outline:3px solid #185DAB!important;outline-offset:2px}
 .data-scroll tbody tr:nth-child(even){background:#EAF1F4}
 .data-scroll tbody tr:hover{background:#D8EFED}
 .note{font-size:14px;color:#465f72;line-height:1.5}
-@media(max-width:760px){
+/* Sisakan dua baris saat kartu menyempit, termasuk saat sidebar dibuka. */
+[data-testid=stMetricLabel] p{white-space:normal;line-height:1.25}
+@container (max-width: 140px){
+[data-testid=stMetricLabel]{min-height:2.2rem}
+}
+@media(max-width:800px){
 .mast{padding:18px}.mast p{font-size:13px}.mast:before{opacity:.4}
 [data-testid=stMain] [data-testid=stHorizontalBlock]{flex-wrap:wrap;gap:8px}
 [data-testid=stMain] [data-testid=stColumn]{min-width:calc(50% - 5px)!important;flex:1 1 45%!important}
@@ -301,7 +306,7 @@ outline:3px solid #185DAB!important;outline-offset:2px}
 [data-testid=stMetricLabel] p{font-size:.82rem}
 [data-baseweb=tab-list]{gap:clamp(.4rem,3vw,1rem)}
 [data-baseweb=tab] p{font-size:clamp(.85rem,3.6vw,.95rem)}
-[data-testid=stMetricLabel] p{white-space:normal;line-height:1.25}
+[data-baseweb=tab]{min-height:44px;min-width:44px}
 [data-testid=stMain] h3{font-size:1rem}
 [data-testid=stMain] [data-testid=stColumn]:only-child{flex-basis:100%!important}}
 </style>

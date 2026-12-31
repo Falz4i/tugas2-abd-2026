@@ -3,6 +3,7 @@
 import csv
 import io
 import itertools
+from contextlib import contextmanager
 from datetime import date
 from html import escape
 from statistics import median
@@ -50,6 +51,33 @@ MONTHS = [
 ]
 COLORS = {"CNN Indonesia": "#006B66", "Tempo": "#A8441F"}
 INK = "#122F43"
+
+
+@contextmanager
+def loading(message):
+    """Tampilkan petunjuk setelah lima detik tanpa menunda atau mengulang kueri."""
+    notice = st.empty()
+    notice.html("""
+    <style>
+    @keyframes show-wait-note { to { visibility: visible; max-height: none; } }
+    .wait-note { visibility: hidden; max-height: 0; overflow: hidden;
+                 animation: show-wait-note 0s 5s forwards; }
+    </style>
+    <div class="wait-note" role="status" aria-live="polite">
+        Pemuatan lebih lama dari biasanya. Permintaan masih berjalan.
+        Tidak perlu memuat ulang halaman.
+    </div>
+    """)
+    try:
+        with st.spinner(message, show_time=True):
+            yield
+    finally:
+        notice.empty()
+
+
+def retry(label, key):
+    # Klik widget sudah menjalankan ulang skrip atau fragmen yang memuat kueri.
+    st.button(label, key=key, help="Ulangi permintaan tanpa mengatur ulang filter.")
 
 
 def label(d):
@@ -341,20 +369,29 @@ if not media or start > end:
     st.stop()
 months = [m for m in MONTHS if start <= m <= end]
 try:
-    with st.spinner("Memuat ringkasan arsip…"):
+    with loading("Memuat ringkasan arsip dari Hugging Face…"):
         summary = monthly_summary(start, end, media, path=HF_ARCHIVE)
     archive_path = HF_ARCHIVE
     st.sidebar.caption("Arsip utama · Hugging Face")
 except (duckdb.Error, OSError):
-    if not DATASET.is_file():
+    try:
+        with loading("Memeriksa arsip lokal…"):
+            summary = monthly_summary(start, end, media, path=DATASET) if DATASET.is_file() else None
+    except (duckdb.Error, OSError):
+        summary = None
+    if summary is None:
         st.error(
-            "Arsip tidak dapat diakses. Periksa koneksi atau siapkan salinan lokal."
+            "Arsip tidak dapat dimuat dari Hugging Face maupun salinan lokal. "
+            "Periksa koneksi atau coba lagi beberapa saat lagi."
         )
-        st.code("python -m src.prepare_data", language="bash")
+        retry("Coba lagi memuat arsip", "retry_archive")
         st.stop()
     archive_path = DATASET
-    summary = monthly_summary(start, end, media, path=archive_path)
-    st.sidebar.warning("Hugging Face tidak terjangkau. Menggunakan arsip lokal.")
+    st.sidebar.warning("Hugging Face tidak dapat diakses. Menggunakan arsip lokal.")
+    with st.sidebar:
+        retry("Hubungkan kembali ke Hugging Face", "retry_remote")
+
+
 # Pasangan yang tidak dikembalikan kueri tetap menjadi celah di grafik dan CSV.
 values = {(source, month): None for source in media for month in months}
 for row in summary.to_dicts():
@@ -675,14 +712,16 @@ def render_titles(months, active, values, archive_path):
         key="archive_month",
     )
     try:
-        titles = sample_titles(chosen, chosen, active, path=archive_path)
+        with loading("Memuat cuplikan judul…"):
+            titles = sample_titles(chosen, chosen, active, path=archive_path)
     except (duckdb.Error, OSError):
-        st.warning("Cuplikan judul tidak tersedia. Coba lagi setelah koneksi pulih.")
-        titles = None
+        st.warning("Cuplikan judul gagal dimuat. Ringkasan dan CSV tetap tersedia.")
+        retry("Coba lagi memuat judul", "retry_titles")
+        return
     st.caption("Maksimal 100 judul terbaru dalam bulan pilihan. Waktu dalam UTC.")
-    if titles is not None and titles.is_empty():
+    if titles.is_empty():
         st.info("Tidak ada cuplikan judul untuk bulan ini. Pilih bulan cuplikan lain.")
-    elif titles is not None:
+    else:
         st.dataframe(
             titles.rename(
                 {"published_at": "Terbit (UTC)", "source": "Media", "title": "Judul"}
@@ -771,16 +810,15 @@ def render_analysis(start, end, media, active, full):
         # Membuka container lebih awal dapat mempertahankan grafik lama.
         panel = st.empty()
         try:
-            with st.spinner(
+            with loading(
                 f"Memuat {view.lower()} dari Hugging Face untuk {label(start)} "
-                f"hingga {label(end)}. Pemuatan pertama bisa lebih lama.",
-                show_time=True,
+                f"hingga {label(end)}.",
             ):
                 result = load_analysis(remote)
             source_label = "Hugging Face"
         except (duckdb.Error, OSError):
             try:
-                with st.spinner("Memeriksa salinan lokal…", show_time=True):
+                with loading("Memeriksa salinan lokal…"):
                     result = load_analysis(local) if local.is_file() else None
             except (duckdb.Error, OSError):
                 result = None
@@ -788,10 +826,14 @@ def render_analysis(start, end, media, active, full):
         with panel.container():
             if result is not None:
                 st.caption(f"Sumber analisis · {source_label}")
+                if source_label == "salinan lokal":
+                    retry("Coba lagi analisis dari Hugging Face", "retry_analysis_remote")
             if result is None:
-                st.info(
-                    "Berkas analisis belum tersedia. Ringkasan utama tetap dapat digunakan."
+                st.warning(
+                    f"{view} gagal dimuat. Periksa koneksi atau coba lagi nanti. "
+                    "Ringkasan utama tetap dapat digunakan."
                 )
+                retry("Coba lagi memuat analisis", "retry_analysis")
             elif result.is_empty():
                 st.info(
                     "Tidak ada hasil. Periode uji mencakup Januari sampai Mei 2020."

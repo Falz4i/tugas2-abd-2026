@@ -25,7 +25,7 @@ source = queries.MEDIA[0]
 summary = pl.DataFrame({"source": [source], "month": [date(2020, 1, 1)], "total": [40]})
 
 def categories(*args, **kwargs):
-    sleep(2)
+    sleep(7)
     return pl.DataFrame({"source": [source], "category": ["Ekonomi"],
                          "articles": [40], "pct": [100.0]})
 
@@ -95,9 +95,14 @@ def test_analysis_transition(dashboard_url):
             page.get_by_role("option", name=mode, exact=True).click()
             loading = panel.get_by_text(f"Memuat {mode.lower()}")
             expect(loading).to_be_visible()
+            notice = panel.get_by_text("Pemuatan lebih lama dari biasanya")
+            expect(notice).not_to_be_visible()
+            if mode == "Kategori":
+                expect(notice).to_be_visible(timeout=6500)
             assert charts.count() == 0, "Grafik sebelumnya masih terlihat"
             assert panel.get_by_text("Sumber analisis").count() == 0
             expect(panel.get_by_role("heading", name=heading)).to_be_visible()
             expect(charts.first).to_be_visible()
             expect(loading).not_to_be_visible()
+            expect(notice).not_to_be_visible()
         browser.close()

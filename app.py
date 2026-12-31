@@ -355,7 +355,12 @@ except (duckdb.Error, OSError):
     archive_path = DATASET
     summary = monthly_summary(start, end, media, path=archive_path)
     st.sidebar.warning("Hugging Face tidak terjangkau. Menggunakan arsip lokal.")
-values = {(r["source"], r["month"]): r["total"] or None for r in summary.to_dicts()}
+# Pasangan yang tidak dikembalikan kueri tetap menjadi celah di grafik dan CSV.
+values = {(source, month): None for source in media for month in months}
+for row in summary.to_dicts():
+    pair = (row["source"], row["month"])
+    if pair in values:
+        values[pair] = row["total"] or None
 series = {s: [values[s, m] for m in months] for s in media}
 totals = {s: sum(v for v in seq if v) for s, seq in series.items()}
 total = sum(totals.values())
@@ -366,6 +371,12 @@ if not total:
     st.stop()
 
 active = [s for s in media if totals[s]]
+unavailable = [s for s in media if not totals[s]]
+if unavailable:
+    st.info(
+        f"Tidak ada rekaman untuk {', '.join(unavailable)} pada periode ini. "
+        "Grafik hanya menampilkan media yang memiliki rekaman."
+    )
 missing = sum(v is None for seq in series.values() for v in seq)
 full = [m for m in months if all(values[s, m] for s in media)]
 peak, who, when = max((v, s, m) for (s, m), v in values.items() if v)
@@ -640,7 +651,9 @@ def render_titles(months, active, values, archive_path):
         st.warning("Cuplikan judul tidak tersedia. Coba lagi setelah koneksi pulih.")
         titles = None
     st.caption("Maksimal 100 judul terbaru dalam bulan pilihan. Waktu dalam UTC.")
-    if titles is not None:
+    if titles is not None and titles.is_empty():
+        st.info("Tidak ada cuplikan judul untuk bulan ini. Pilih bulan cuplikan lain.")
+    elif titles is not None:
         st.dataframe(
             titles.rename(
                 {"published_at": "Terbit (UTC)", "source": "Media", "title": "Judul"}

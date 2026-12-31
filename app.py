@@ -553,10 +553,23 @@ def render_changes(months, ticks, active, series, values):
             )
 
 
+def comparison_hint(media, active, subject):
+    if len(media) < 2:
+        return f"Pilih kedua media untuk membandingkan {subject}."
+    missing = next((s for s in media if s not in active), None)
+    reason = (
+        f"{missing} tidak memiliki rekaman pada periode ini"
+        if missing
+        else "kedua media tidak memiliki bulan dengan rekaman bersama"
+    )
+    return f"Perbandingan {subject} belum tersedia karena {reason}. Perluas rentang bulan."
+
+
 @st.cache_data(max_entries=16, ttl=1800, show_spinner=False)
 def render_comparison(
     media, active, totals, total, series, full, values, months, ticks
 ):
+    observed = {s: [v for v in series[s] if v] for s in active}
     with st.container(border=True):
         fig = go.Figure(
             go.Bar(
@@ -569,31 +582,49 @@ def render_comparison(
             )
         )
         draw(fig, "Jumlah artikel dalam arsip", "Media", "Artikel")
-        leader = max(active, key=totals.get)
-        st.write(
-            f"**Komposisi arsip.** {leader} menyumbang {num(totals[leader])} dari {num(total)} artikel "
-            f"({pct(100 * totals[leader] / total)}) pada pilihan ini. Panjang cakupan tiap media dapat berbeda."
-        )
+        if len(active) == 1:
+            source = active[0]
+            count = len(observed[source])
+            st.write(
+                f"**{source}.** Rata-rata {decimal(totals[source] / count)} artikel "
+                f"per bulan teramati ({count} bulan). Bulan tanpa rekaman tidak dihitung."
+            )
+        else:
+            leader = max(active, key=totals.get)
+            st.write(
+                f"**Komposisi arsip.** {leader} menyumbang {num(totals[leader])} dari {num(total)} artikel "
+                f"({pct(100 * totals[leader] / total)}) pada pilihan ini. Panjang cakupan tiap media dapat berbeda."
+            )
     with st.container(border=True):
         fig = go.Figure()
-        for s in active:
+        detail = []
+        for source, seq in observed.items():
+            if len(seq) == 1:
+                month = months[series[source].index(seq[0])]
+                st.info(
+                    f"{source} hanya memiliki satu bulan teramati "
+                    f"({label(month)}, {num(seq[0])} artikel). "
+                    "Grafik sebaran memerlukan setidaknya dua bulan teramati."
+                )
+                continue
             fig.add_box(
-                y=[v for v in series[s] if v],
-                name=s,
-                marker_color=COLORS[s],
+                y=seq,
+                name=source,
+                marker_color=COLORS[source],
                 showlegend=False,
                 boxpoints="all",
                 jitter=0.25,
             )
-        draw(fig, "Sebaran volume bulanan", "Media", "Artikel per bulan")
-        detail = " · ".join(
-            f"{s} {num(min(seq))}–{num(max(seq))} (median {num(median(seq))})"
-            for s in active
-            for seq in [[v for v in series[s] if v]]
-        )
-        st.write(
-            f"**Rentang bulanan.** {detail} artikel. Tiap titik mewakili satu bulan teramati. Garis di dalam kotak menunjukkan median dan kotak mencakup 50% tengah data."
-        )
+            detail.append(
+                f"{source} {num(min(seq))}–{num(max(seq))} (median {decimal(median(seq))})"
+            )
+        if detail:
+            draw(fig, "Sebaran volume bulanan", "Media", "Artikel per bulan")
+            st.write(
+                f"**Rentang bulanan.** {' · '.join(detail)} artikel. "
+                "Tiap titik mewakili satu bulan teramati. Garis di dalam kotak "
+                "menunjukkan median dan kotak mencakup 50% tengah data."
+            )
     with st.container(border=True):
         if len(media) == 2 and full:
             fig = go.Figure()
@@ -631,9 +662,7 @@ def render_comparison(
                 "Batang bergaris miring mewakili Tempo. Porsi dihitung dari gabungan artikel kedua media per bulan. Cakupan hari dalam bulan dapat berbeda."
             )
         else:
-            st.info(
-                "Pilih kedua media dan periode dengan arsip yang beririsan untuk membandingkan porsi."
-            )
+            st.info(comparison_hint(media, active, "porsi"))
 
 
 @st.fragment
@@ -712,14 +741,18 @@ def render_model(source, rows):
 
 
 @st.fragment
-def render_analysis(start, end, active):
+def render_analysis(start, end, media, active, full):
     st.subheader("Analisis lanjutan")
     view = st.selectbox(
         "Pilih analisis",
         ["Pilih tampilan", "Kategori", "Judul serupa", "Prediksi harian"],
         key="analysis_mode",
     )
-    if view != "Pilih tampilan":
+    # Kosongkan hasil lama sebelum menunggu kueri untuk pilihan baru.
+    panel = st.empty()
+    if view == "Pilih tampilan":
+        return
+    with panel.container():
         is_model = view == "Prediksi harian"
         local = LOCAL_FORECAST if is_model else LOCAL_DASHBOARD
         remote = HF_FORECAST if is_model else HF_DASHBOARD
@@ -727,8 +760,8 @@ def render_analysis(start, end, active):
             st.info(
                 "Prediksi tersedia untuk 1 Januari–30 Mei 2020. Pilih Periode uji di panel filter untuk membuka rentang tersebut."
             )
-        elif view == "Judul serupa" and len(active) < 2:
-            st.info("Pilih kedua media untuk membandingkan judul.")
+        elif view == "Judul serupa" and (len(media) < 2 or not full):
+            st.info(comparison_hint(media, active, "judul"))
         else:
 
             def load_analysis(path):
@@ -738,12 +771,17 @@ def render_analysis(start, end, active):
                 return query(start, end, active, path=path)
 
             try:
-                with st.spinner("Memuat hasil analisis…"):
+                with st.spinner(
+                    f"Memuat {view.lower()} dari Hugging Face untuk {label(start)} "
+                    f"hingga {label(end)}. Pemuatan pertama bisa lebih lama.",
+                    show_time=True,
+                ):
                     result = load_analysis(remote)
                 st.caption("Sumber analisis · Hugging Face")
             except (duckdb.Error, OSError):
                 try:
-                    result = load_analysis(local) if local.is_file() else None
+                    with st.spinner("Memeriksa salinan lokal…", show_time=True):
+                        result = load_analysis(local) if local.is_file() else None
                 except (duckdb.Error, OSError):
                     result = None
                 if result is not None:
@@ -874,7 +912,7 @@ with archive:
         "Sel kosong pada CSV menandai bulan tanpa rekaman. Filter bulan cuplikan hanya berlaku untuk tabel judul."
     )
 with analysis:
-    render_analysis(start, end, active)
+    render_analysis(start, end, media, active, full)
 
 st.divider()
 st.caption(

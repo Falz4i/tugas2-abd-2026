@@ -122,6 +122,18 @@ def test_mobile_layout(dashboard_url):
         page.evaluate("document.fonts.ready")
         tabs = page.get_by_role("tab")
         expect(tabs).to_have_count(4)
+        # Di Cloud tab menggunakan peran ARIA tanpa atribut Base Web.
+        # Simulasikan juga label dua baris setinggi 38 px pada layar sempit.
+        page.locator('[role="tablist"], [role="tab"]').evaluate_all(
+            "els => els.forEach(e => e.removeAttribute('data-baseweb'))"
+        )
+        page.add_style_tag(content="""
+            @media (max-width: 320px) {
+                [data-testid=stColumn]:last-child [data-testid=stMetricLabel] p {
+                    min-height: 38px;
+                }
+            }
+        """)
         for width in (320, 360, 390, 768, 1366):
             page.set_viewport_size({"width": width, "height": 840})
             positions = metrics.evaluate_all(

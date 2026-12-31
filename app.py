@@ -748,44 +748,46 @@ def render_analysis(start, end, media, active, full):
         ["Pilih tampilan", "Kategori", "Judul serupa", "Prediksi harian"],
         key="analysis_mode",
     )
-    # Kosongkan hasil lama sebelum menunggu kueri untuk pilihan baru.
-    panel = st.empty()
     if view == "Pilih tampilan":
         return
-    with panel.container():
-        is_model = view == "Prediksi harian"
-        local = LOCAL_FORECAST if is_model else LOCAL_DASHBOARD
-        remote = HF_FORECAST if is_model else HF_DASHBOARD
-        if is_model and end < date(2020, 1, 1):
-            st.info(
-                "Prediksi tersedia untuk 1 Januari–30 Mei 2020. Pilih Periode uji di panel filter untuk membuka rentang tersebut."
-            )
-        elif view == "Judul serupa" and (len(media) < 2 or not full):
-            st.info(comparison_hint(media, active, "judul"))
-        else:
+    is_model = view == "Prediksi harian"
+    local = LOCAL_FORECAST if is_model else LOCAL_DASHBOARD
+    remote = HF_FORECAST if is_model else HF_DASHBOARD
+    if is_model and end < date(2020, 1, 1):
+        st.info(
+            "Prediksi tersedia untuk 1 Januari–30 Mei 2020. Pilih Periode uji di panel filter untuk membuka rentang tersebut."
+        )
+    elif view == "Judul serupa" and (len(media) < 2 or not full):
+        st.info(comparison_hint(media, active, "judul"))
+    else:
 
-            def load_analysis(path):
-                if view == "Judul serupa":
-                    return related_titles(start, end, path=path)
-                query = forecast_summary if is_model else category_summary
-                return query(start, end, active, path=path)
+        def load_analysis(path):
+            if view == "Judul serupa":
+                return related_titles(start, end, path=path)
+            query = forecast_summary if is_model else category_summary
+            return query(start, end, active, path=path)
 
+        # Pertahankan slot hasil tetap kosong selama kueri dan fallback.
+        # Membuka container lebih awal dapat mempertahankan grafik lama.
+        panel = st.empty()
+        try:
+            with st.spinner(
+                f"Memuat {view.lower()} dari Hugging Face untuk {label(start)} "
+                f"hingga {label(end)}. Pemuatan pertama bisa lebih lama.",
+                show_time=True,
+            ):
+                result = load_analysis(remote)
+            source_label = "Hugging Face"
+        except (duckdb.Error, OSError):
             try:
-                with st.spinner(
-                    f"Memuat {view.lower()} dari Hugging Face untuk {label(start)} "
-                    f"hingga {label(end)}. Pemuatan pertama bisa lebih lama.",
-                    show_time=True,
-                ):
-                    result = load_analysis(remote)
-                st.caption("Sumber analisis · Hugging Face")
+                with st.spinner("Memeriksa salinan lokal…", show_time=True):
+                    result = load_analysis(local) if local.is_file() else None
             except (duckdb.Error, OSError):
-                try:
-                    with st.spinner("Memeriksa salinan lokal…", show_time=True):
-                        result = load_analysis(local) if local.is_file() else None
-                except (duckdb.Error, OSError):
-                    result = None
-                if result is not None:
-                    st.caption("Sumber analisis · salinan lokal")
+                result = None
+            source_label = "salinan lokal"
+        with panel.container():
+            if result is not None:
+                st.caption(f"Sumber analisis · {source_label}")
             if result is None:
                 st.info(
                     "Berkas analisis belum tersedia. Ringkasan utama tetap dapat digunakan."

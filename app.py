@@ -4,6 +4,7 @@ import csv
 import io
 import itertools
 from datetime import date
+from html import escape
 from statistics import median
 
 import duckdb
@@ -47,7 +48,7 @@ MONTHS = [
     for m in range(1, 13)
     if date(2014, 8, 1) <= date(y, m, 1) <= date(2020, 5, 1)
 ]
-COLORS = {"CNN Indonesia": "#007B76", "Tempo": "#C5572D"}
+COLORS = {"CNN Indonesia": "#006B66", "Tempo": "#A8441F"}
 INK = "#122F43"
 
 
@@ -78,21 +79,56 @@ def reset():
     st.session_state.update(media=list(MEDIA), start=MONTHS[0], end=MONTHS[-1])
 
 
+def date_ticks(fig, labels):
+    """Tampilkan bulan awal dan akhir dengan jarak label yang cukup di HP."""
+    if not labels:
+        return
+    last = len(labels) - 1
+    shown = labels if last < 4 else [labels[round(i * last / 3)] for i in range(4)]
+    fig.update_xaxes(
+        type="category",
+        tickmode="array",
+        tickvals=shown,
+        ticktext=[item.replace(" ", "<br>") for item in shown],
+        tickangle=0,
+    )
+
+
+def accessible_table(caption, headers, rows):
+    """Sediakan angka grafik dalam tabel HTML dengan header baris dan kolom."""
+    heading = "".join(f'<th scope="col">{escape(name)}</th>' for name in headers)
+    body = []
+    for first, *values in rows:
+        cells = "".join(f"<td>{escape(str(value))}</td>" for value in values)
+        body.append(f'<tr><th scope="row">{escape(str(first))}</th>{cells}</tr>')
+    with st.expander(f"Lihat tabel · {caption}"):
+        st.html(f"""
+        <div class="data-scroll" tabindex="0" role="region" aria-label="{escape(caption)}">
+          <table><caption>{escape(caption)}</caption>
+          <thead><tr>{heading}</tr></thead><tbody>{"".join(body)}</tbody></table>
+        </div>""")
+
+
 def draw(fig, title, x, y, height=320):
     st.markdown(f"### {title}")
+    for trace in fig.data:
+        if trace.name == "Tempo" and trace.type == "bar":
+            trace.marker.pattern.shape = "/"
+        if trace.name == "Tempo" and trace.type == "box":
+            trace.marker.symbol = "diamond"
     fig.update_layout(
         height=height,
         margin=dict(l=8, r=14, t=12, b=6),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#40576B", size=12),
+        font=dict(color="#29465C", size=13),
         separators=",.",
         legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, font=dict(size=13)),
         hoverlabel=dict(bgcolor="#122F43", font_color="white", font_size=13),
     )
-    fig.update_xaxes(title=x, showgrid=False, automargin=True, tickfont_size=11)
+    fig.update_xaxes(title=x, showgrid=False, automargin=True, tickfont_size=12)
     fig.update_yaxes(
-        title=y, gridcolor="#DFE8EE", automargin=True, zerolinecolor="#9CAEB9"
+        title=y, gridcolor="#DFE8EE", automargin=True, zerolinecolor="#697F90"
     )
     st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
@@ -143,7 +179,7 @@ def evaluate(source, rows):
         go.Bar(
             x=[model, "Tujuh hari lalu"],
             y=[mae, baseline],
-            marker_color=[COLORS[source], "#75899B"],
+            marker_color=[COLORS[source], "#566C80"],
             width=0.48,
             text=[decimal(mae), decimal(baseline)],
             textposition="auto",
@@ -209,21 +245,34 @@ border-radius:14px;padding:14px 18px;box-shadow:0 3px 9px #16314505}
 [data-testid=stMetricValue]{font-weight:650;letter-spacing:-.035em;font-size:clamp(1.45rem,2.3vw,2.25rem)}
 [data-testid=stMetricLabel] p:before{content:"";display:inline-block;width:8px;height:8px;
 background:#254961;border-radius:50%;margin-right:8px}
-[data-testid=stColumn]:nth-child(2) [data-testid=stMetricLabel] p:before{background:#007B76}
-[data-testid=stColumn]:nth-child(3) [data-testid=stMetricLabel] p:before{background:#C5572D}
+[data-testid=stColumn]:nth-child(2) [data-testid=stMetricLabel] p:before{background:#006B66}
+[data-testid=stColumn]:nth-child(3) [data-testid=stMetricLabel] p:before{background:#A8441F}
 [data-baseweb=tab-list]{gap:1.5rem}
 [data-baseweb=tab] p{font-size:.94rem;font-weight:600}
 [data-testid=stMain] h3{font-size:1.15rem;letter-spacing:-.025em;padding:.2rem 0}
 [data-testid=stMain] [data-testid=stVerticalBlock][style*="border: 1px"]{background:white}
-.note{font-size:13px;color:#465f72;line-height:1.5}
+[data-testid=stMain] :focus-visible,[data-testid=stSidebar] :focus-visible,.data-scroll:focus-visible{
+outline:3px solid #185DAB!important;outline-offset:2px}
+[data-baseweb=tab]:focus-visible{outline-offset:-3px!important}
+[data-testid=stCaptionContainer]{opacity:1!important}
+[data-testid=stCaptionContainer] p{color:#40576B!important;font-size:.9rem;line-height:1.55}
+.data-scroll{max-height:22rem;overflow:auto;border-radius:6px}
+.data-scroll table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+.data-scroll caption{text-align:left;color:#15364D;font-weight:600;padding:.5rem}
+.data-scroll th,.data-scroll td{padding:.6rem;text-align:right;white-space:nowrap;border:0;border-bottom:1px solid #D5E0E6}
+.data-scroll th:first-child{text-align:left}
+.data-scroll thead th{position:sticky;top:0;background:#153B50;color:white}
+.data-scroll tbody tr:nth-child(even){background:#EAF1F4}
+.data-scroll tbody tr:hover{background:#D8EFED}
+.note{font-size:14px;color:#465f72;line-height:1.5}
 @media(max-width:760px){
 .mast{padding:18px}.mast p{font-size:13px}.mast:before{opacity:.4}
 [data-testid=stMain] [data-testid=stHorizontalBlock]{flex-wrap:wrap;gap:8px}
 [data-testid=stMain] [data-testid=stColumn]{min-width:calc(50% - 5px)!important;flex:1 1 45%!important}
 [data-testid=stMetric]{padding:11px 9px}
-[data-testid=stMetricLabel] p{font-size:.75rem}
+[data-testid=stMetricLabel] p{font-size:.82rem}
 [data-baseweb=tab-list]{gap:clamp(.4rem,3vw,1rem)}
-[data-baseweb=tab] p{font-size:clamp(.75rem,3.4vw,.88rem)}
+[data-baseweb=tab] p{font-size:clamp(.85rem,3.6vw,.95rem)}
 [data-testid=stMetricLabel] p{white-space:normal;line-height:1.25}
 [data-testid=stMain] h3{font-size:1rem}
 [data-testid=stMain] [data-testid=stColumn]:only-child{flex-basis:100%!important}}
@@ -262,6 +311,10 @@ with st.sidebar:
 **Analisis** memuat kategori, judul serupa, dan prediksi. Gunakan tombol periode uji untuk meninjau model.
 """)
     st.divider()
+    with st.expander("Akses dengan keyboard"):
+        st.write(
+            "Gunakan Tab dan Shift+Tab untuk berpindah kontrol. Pilih tab dengan panah kiri atau kanan. Buka tabel dengan Enter, lalu fokuskan area tabel untuk menggulir dengan tombol panah."
+        )
     st.html('<div class="tag">Sumber data</div>')
     st.markdown(
         "[Indonesia News · Kaggle](https://www.kaggle.com/datasets/azizainunnajib/indonesia-news)"
@@ -361,21 +414,22 @@ def render_volume(ticks, active, series, totals, peak, who, when):
                 y=series[s],
                 name=s,
                 mode="lines+markers",
-                marker_size=4 if len(ticks) > 20 else 7,
+                marker_size=5 if len(ticks) > 20 else 8,
+                marker_symbol="diamond" if s == "Tempo" else "circle",
                 fill="tozeroy" if all(series[s]) else None,
                 fillcolor="rgba(0,123,118,.055)"
                 if s == MEDIA[0]
                 else "rgba(197,87,45,.045)",
-                line={"color": COLORS[s], "width": 2.5},
+                line={
+                    "color": COLORS[s],
+                    "width": 2.5,
+                    "dash": "dash" if s == "Tempo" else "solid",
+                },
                 connectgaps=False,
                 hovertemplate="%{y:,.0f} artikel<extra>%{fullData.name}</extra>",
             )
         fig.update_layout(hovermode="x unified")
-        fig.update_xaxes(
-            type="category",
-            tickmode="array",
-            tickvals=ticks[:: max(1, (len(ticks) + 7) // 8)],
-        )
+        date_ticks(fig, ticks)
         fig.update_yaxes(rangemode="tozero")
         draw(fig, "Volume liputan per bulan", "Bulan terbit", "Artikel", 325)
         st.write(
@@ -383,7 +437,24 @@ def render_volume(ticks, active, series, totals, peak, who, when):
             f"setara {pct(100 * peak / totals[who])} dari seluruh artikel {who} dalam periode pilihan."
         )
         st.caption(
-            "Arahkan kursor atau ketuk titik untuk melihat jumlah artikel. Klik nama media pada legenda untuk menyembunyikan serinya."
+            "CNN Indonesia memakai garis utuh dan titik bulat. Tempo memakai garis putus-putus dan titik wajik. Celah menandai bulan tanpa rekaman."
+        )
+
+        accessible_table(
+            "Jumlah artikel bulanan",
+            ["Bulan", *active],
+            (
+                [
+                    month,
+                    *[
+                        num(series[source][index])
+                        if series[source][index] is not None
+                        else "Tanpa rekaman"
+                        for source in active
+                    ],
+                ]
+                for index, month in enumerate(ticks)
+            ),
         )
 
 
@@ -411,19 +482,20 @@ def render_calendar(months, active, series, values):
                 hovertemplate="%{x} %{y} · %{z:,.0f} artikel<extra></extra>",
             )
         )
+        fig.update_xaxes(tickangle=-60, tickmode="array", tickvals=NAMES)
         fig.update_yaxes(type="category", autorange="reversed")
         draw(
             fig,
             f"Kalender liputan · {focus}",
             "Bulan",
             "Tahun",
-            max(235, 160 + len(years) * 30),
+            max(295, 205 + len(years) * 30),
         )
         observed = [v for v in series[focus] if v]
         st.write(
             f"**Cakupan {focus}.** Ada arsip pada {len(observed)} dari {len(months)} bulan pilihan. "
             f"Median volumenya {num(median(observed))} artikel per bulan teramati. "
-            "Bulan tanpa rekaman dikeluarkan dari median agar celah arsip tidak dihitung sebagai nol."
+            "Warna lebih gelap berarti lebih banyak artikel. Kotak kosong berada di luar rentang atau tanpa rekaman. Median hanya memakai bulan teramati."
         )
 
 
@@ -438,11 +510,15 @@ def render_changes(months, ticks, active, series, values):
             changes.extend(
                 (abs(d), d, s, m) for d, m in zip(diff, months[1:]) if d is not None
             )
-            fig.add_bar(x=ticks[1:], y=diff, name=s, marker_color=COLORS[s])
-        if changes:
-            fig.update_xaxes(
-                tickmode="array", tickvals=ticks[1 :: max(1, (len(ticks) + 7) // 8)]
+            fig.add_bar(
+                x=ticks[1:],
+                y=diff,
+                name=s,
+                marker_color=COLORS[s],
+                hovertemplate="%{x} · %{y:+,.0f} artikel<extra>%{fullData.name}</extra>",
             )
+        if changes:
+            date_ticks(fig, ticks[1:])
             draw(
                 fig,
                 "Perubahan dari bulan sebelumnya",
@@ -458,7 +534,7 @@ def render_changes(months, ticks, active, series, values):
                 else "Volume pada seluruh pasangan bulan teramati tetap."
             )
             st.caption(
-                "Hanya dua bulan berurutan dengan arsip yang dibandingkan. Panjang bulan dan cakupan hari dapat berbeda."
+                "Batang di atas nol menunjukkan kenaikan, di bawah nol penurunan. Perbandingan memakai dua bulan berurutan yang teramati. Panjang bulan dan cakupan hari dapat berbeda."
             )
         else:
             st.info(
@@ -526,9 +602,7 @@ def render_comparison(
                 )
             fig.update_layout(barmode="stack")
             fig.update_yaxes(range=[0, 100])
-            fig.update_xaxes(
-                tickmode="array", tickvals=ticks[:: max(1, (len(ticks) + 7) // 8)]
-            )
+            date_ticks(fig, ticks)
             draw(fig, "Porsi artikel pada bulan bersama", "Bulan terbit", "Porsi (%)")
             a, b = MEDIA
             wins = sum(values[a, m] > values[b, m] for m in full)
@@ -543,7 +617,7 @@ def render_comparison(
                 f"Rata-rata selisih bulanan Tempo dikurangi CNN Indonesia pada periode bersama adalah **{decimal(gap)} artikel**."
             )
             st.caption(
-                "Porsi dihitung dari gabungan artikel kedua media per bulan. Cakupan hari dalam bulan dapat berbeda."
+                "Batang bergaris miring mewakili Tempo. Porsi dihitung dari gabungan artikel kedua media per bulan. Cakupan hari dalam bulan dapat berbeda."
             )
         else:
             st.info(
@@ -593,7 +667,7 @@ def render_model(source, rows):
         )
     for trace, color, dash in zip(
         fig.data,
-        [INK, COLORS[source], "#8599AB"],
+        [INK, COLORS[source], "#566C80"],
         ["solid", "dash", "dot"],
     ):
         trace.update(
@@ -601,11 +675,26 @@ def render_model(source, rows):
             hovertemplate="%{y:,.1f}<extra>%{fullData.name}</extra>",
         )
     fig.update_layout(hovermode="x unified")
+    fig.update_xaxes(tickformat="%d/%m", nticks=4, hoverformat="%d/%m/%Y")
     draw(
         fig,
         f"Volume berita harian · {source}",
         "Tanggal UTC",
         "Artikel",
+    )
+
+    st.caption(
+        "Garis utuh menunjukkan data aktual, garis putus-putus menunjukkan prediksi, dan garis titik menunjukkan volume tujuh hari sebelumnya."
+    )
+    accessible_table(
+        f"Prediksi harian {source}",
+        ["Tanggal UTC", "Aktual", "Prediksi", "Tujuh hari lalu"],
+        (
+            [day.strftime("%d/%m/%Y"), num(actual), decimal(prediction), num(weekly)]
+            for day, actual, prediction, weekly in rows.select(
+                "day", "actual", "prediction", "weekly_naive"
+            ).iter_rows()
+        ),
     )
 
 
@@ -721,21 +810,19 @@ def render_analysis(start, end, active):
                         "Kategori",
                         max(300, 130 + len(selected) * 48),
                     )
+                    accessible_table(
+                        "Porsi kategori",
+                        ["Media", "Kategori", "Artikel", "Porsi"],
+                        (
+                            [source, category, num(count), pct(share)]
+                            for source, category, count, share in result.select(
+                                "source", "category", "articles", "pct"
+                            ).iter_rows()
+                        ),
+                    )
                     st.caption(
                         "Filter hanya mengubah kategori yang ditampilkan. Penyebut tetap seluruh artikel per media dalam periode pilihan."
                     )
-                st.dataframe(
-                    result.rename(
-                        {
-                            "source": "Media",
-                            "category": "Kategori",
-                            "articles": "Artikel",
-                            "pct": "Porsi (%)",
-                        }
-                    ),
-                    hide_index=True,
-                    width="stretch",
-                )
 
 
 with trend:

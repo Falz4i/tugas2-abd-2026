@@ -1,8 +1,7 @@
-"""Siapkan Parquet dashboard dari rilis publik atau Parquet bersih Tugas 1."""
+"""Siapkan Parquet dashboard dari rilis publik atau Parquet bersih dari src.clean_news atau Tugas 1."""
 import argparse
 import hashlib
 import os
-import shutil
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
@@ -19,31 +18,53 @@ COUNTS = {"CNN Indonesia": 332444, "Tempo": 515584}
 
 
 def validate(path):
-    data = pq.read_table(path)
-    if data.column_names != ["source", "published_at", "title", "month"]:
-        raise ValueError("Kolom Parquet tidak sesuai skema dashboard.")
-    if any(col.null_count for col in data.columns):
-        raise ValueError("Ada nilai kosong dalam data dashboard.")
-    counts = {row["values"]: row["counts"] for row in pc.value_counts(data["source"]).to_pylist()}
-    expected_month = pc.floor_temporal(data["published_at"], unit="month").cast(pa.date32())
-    if counts != COUNTS or not expected_month.equals(data["month"]):
-        raise ValueError("Jumlah artikel per media atau bulan terbit gagal divalidasi.")
+    counts = {}
+    with pq.ParquetFile(path) as archive:
+        if archive.schema_arrow.names != ["source", "published_at", "title", "month"]:
+            raise ValueError("Kolom Parquet tidak sesuai skema dashboard.")
+        for batch in archive.iter_batches(batch_size=32768):
+            if any(col.null_count for col in batch.columns):
+                raise ValueError("Ada nilai kosong dalam data dashboard.")
+            if pc.any(pc.equal(pc.utf8_trim_whitespace(batch["title"]), "")).as_py():
+                raise ValueError("Judul kosong dalam data dashboard.")
+            for row in pc.value_counts(batch["source"]).to_pylist():
+                media = row["values"]
+                counts[media] = counts.get(media, 0) + row["counts"]
+            month = pc.floor_temporal(batch["published_at"], unit="month").cast(pa.date32())
+            if not month.equals(batch["month"]):
+                raise ValueError("Bulan tidak cocok dengan waktu terbit.")
+    if counts != COUNTS:
+        raise ValueError("Jumlah artikel per media tidak sesuai.")
+
+
+def project(source, staging):
+    columns = ["source", "published_at", "title"]
+    with pq.ParquetFile(source) as archive:
+        schema = pa.schema([archive.schema_arrow.field(c) for c in columns]
+                           + [pa.field("month", pa.date32())])
+        with pq.ParquetWriter(staging, schema, compression="zstd") as writer:
+            for batch in archive.iter_batches(batch_size=32768, columns=columns):
+                month = pc.floor_temporal(batch["published_at"], unit="month").cast(pa.date32())
+                writer.write_batch(pa.RecordBatch.from_arrays([*batch.columns, month], schema=schema))
 
 
 def prepare(source, output):
+    if source is not None and source.resolve() == output.resolve():
+        raise ValueError("Keluaran proyeksi harus berbeda dari sumber.")
     output.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=output.parent, delete=False) as tmp:
         staging = Path(tmp.name)
     try:
         if source is None:
             with urlopen(URL, timeout=60) as response, staging.open("wb") as target:
-                shutil.copyfileobj(response, target)
-            if hashlib.sha256(staging.read_bytes()).hexdigest() != SHA256:
+                digest = hashlib.sha256()
+                while chunk := response.read(1024 * 1024):
+                    digest.update(chunk)
+                    target.write(chunk)
+            if digest.hexdigest() != SHA256:
                 raise ValueError("Checksum unduhan berbeda dari rilis dataset.")
         else:
-            data = pq.read_table(source, columns=["source", "published_at", "title"])
-            month = pc.floor_temporal(data["published_at"], unit="month").cast(pa.date32())
-            pq.write_table(data.append_column("month", month), staging, compression="zstd")
+            project(source, staging)
         validate(staging)
         os.replace(staging, output)
     finally:

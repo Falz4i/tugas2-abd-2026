@@ -134,3 +134,62 @@ def test_switch_analysis_clears_old_result(dashboard):
     assert not app.exception
     assert not has_message(app.info, "Tidak ada hasil untuk pilihan ini")
     assert not has_message(app.caption, "Sumber analisis")
+
+
+def test_archive_retry_after_both_sources_fail(dashboard, tmp_path):
+    app, query = dashboard
+    local = tmp_path / "archive.parquet"
+    local.touch()
+    with patch.object(queries, "DATASET", local):
+        app.run()
+        query.side_effect = OSError("offline")
+        app.multiselect(key="media").set_value([queries.MEDIA[0]]).run()
+        assert not app.exception and not app.metric
+        assert has_message(app.error, "Arsip tidak dapat dimuat")
+        assert query.call_args.kwargs["path"] == local
+        query.side_effect = None
+        app.button(key="retry_archive").click().run()
+        assert not app.exception and not app.error
+        assert app.metric[0].value == "17"
+        assert query.call_args.args == (FIRST, LAST, [queries.MEDIA[0]])
+
+
+def test_reconnect_from_local_copy(dashboard, tmp_path):
+    app, query = dashboard
+    local = tmp_path / "archive.parquet"
+    local.touch()
+    query.side_effect = [OSError("offline"), query.return_value, query.return_value]
+    with patch.object(queries, "DATASET", local):
+        app.run()
+        assert has_message(app.warning, "Menggunakan arsip lokal")
+        assert app.metric[0].value == "17"
+        app.button(key="retry_remote").click().run()
+        assert not app.exception
+        assert has_message(app.caption, "Arsip utama · Hugging Face")
+        assert not has_message(app.warning, "Menggunakan arsip lokal")
+
+
+def test_fragment_retry_distinguishes_empty_data(dashboard, tmp_path):
+    app, _ = dashboard
+    with (
+        patch.object(queries, "LOCAL_DASHBOARD", tmp_path / "missing.parquet"),
+        patch.object(queries, "sample_titles", side_effect=OSError()) as titles,
+        patch.object(queries, "category_summary", side_effect=OSError()) as categories,
+    ):
+        app.run()
+        assert has_message(app.warning, "Cuplikan judul gagal dimuat")
+        assert app.get("download_button")
+        titles.side_effect = None
+        titles.return_value = pl.DataFrame()
+        app.button(key="retry_titles").click().run()
+        assert has_message(app.info, "Tidak ada cuplikan")
+        app.selectbox(key="analysis_mode").set_value("Kategori").run()
+        assert has_message(app.warning, "Kategori gagal dimuat")
+        categories.side_effect = None
+        categories.return_value = pl.DataFrame()
+        app.button(key="retry_analysis").click().run()
+        assert not app.exception
+        assert app.selectbox(key="analysis_mode").value == "Kategori"
+        assert app.metric[0].value == "17"
+        assert has_message(app.info, "Tidak ada hasil untuk pilihan ini")
+        assert not any(b.key.startswith("retry_") for b in app.button if b.key)

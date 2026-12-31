@@ -77,3 +77,60 @@ def test_empty_then_recover(dashboard, total):
     assert not app.exception
     assert has_message(app.info, "Tidak ada hasil untuk pilihan ini")
     assert app.metric[0].value == "17"
+
+
+def test_missing_media_and_single_observation(dashboard):
+    app, query = dashboard
+    query.return_value = pl.DataFrame(
+        {"source": [queries.MEDIA[0]], "month": [FIRST], "total": [694]}
+    )
+    app.run()
+    app.selectbox(key="end").set_value(FIRST).run()
+    app.selectbox(key="analysis_mode").set_value("Judul serupa").run()
+    assert not app.exception
+    for subject in ("judul", "porsi"):
+        assert has_message(
+            app.info, f"Perbandingan {subject} belum tersedia karena Tempo"
+        )
+    assert has_message(app.info, "Agu 2014, 694 artikel")
+    assert not has_message(app.markdown, "Sebaran volume bulanan")
+    assert not has_message(app.markdown, "menyumbang")
+    app.multiselect(key="media").set_value([queries.MEDIA[0]]).run()
+    assert not app.exception
+    assert has_message(app.info, "Pilih kedua media untuk membandingkan judul")
+    assert has_message(app.markdown, "Rata-rata 694,00 artikel")
+
+
+def test_partial_coverage_and_disjoint_months(dashboard):
+    app, query = dashboard
+    cnn, tempo = queries.MEDIA
+    query.return_value = pl.DataFrame(
+        {
+            "source": [cnn, cnn, tempo],
+            "month": [FIRST, date(2014, 9, 1), LAST],
+            "total": [10, 21, 55],
+        }
+    )
+    app.run()
+    app.selectbox(key="analysis_mode").set_value("Judul serupa").run()
+    assert not app.exception
+    assert has_message(app.info, "kedua media tidak memiliki bulan")
+    assert has_message(app.info, "Tempo hanya memiliki satu bulan")
+    assert has_message(app.markdown, "Sebaran volume bulanan")
+    assert has_message(app.markdown, "median 15,50")
+    assert has_message(app.markdown, "menyumbang")
+    app.multiselect(key="media").set_value([cnn]).run()
+    assert not app.exception
+    assert has_message(app.markdown, "Rata-rata 15,50 artikel")
+    assert not has_message(app.markdown, "menyumbang")
+
+
+def test_switch_analysis_clears_old_result(dashboard):
+    app, _ = dashboard
+    app.run()
+    app.selectbox(key="analysis_mode").set_value("Kategori").run()
+    assert has_message(app.info, "Tidak ada hasil untuk pilihan ini")
+    app.selectbox(key="analysis_mode").set_value("Pilih tampilan").run()
+    assert not app.exception
+    assert not has_message(app.info, "Tidak ada hasil untuk pilihan ini")
+    assert not has_message(app.caption, "Sumber analisis")

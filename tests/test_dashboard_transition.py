@@ -1,0 +1,103 @@
+"""Uji browser opsional dengan Playwright dan kueri sintetis yang diperlambat."""
+
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+from time import monotonic, sleep
+from urllib.error import URLError
+from urllib.request import urlopen
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+STUB = """
+from datetime import date
+from time import sleep
+from unittest.mock import patch
+import polars as pl
+import runpy
+from src import queries
+
+source = queries.MEDIA[0]
+summary = pl.DataFrame({"source": [source], "month": [date(2020, 1, 1)], "total": [40]})
+
+def categories(*args, **kwargs):
+    sleep(2)
+    return pl.DataFrame({"source": [source], "category": ["Ekonomi"],
+                         "articles": [40], "pct": [100.0]})
+
+def forecast(*args, **kwargs):
+    sleep(2)
+    return pl.DataFrame({"source": [source, source], "selected_model": ["ridge"] * 2,
+                         "day": [date(2020, 1, 1), date(2020, 1, 2)],
+                         "actual": [18, 22], "prediction": [19., 20.],
+                         "weekly_naive": [15, 16]})
+
+with patch.multiple(queries, monthly_summary=lambda *a, **k: summary,
+                    sample_titles=lambda *a, **k: pl.DataFrame(),
+                    category_summary=categories, forecast_summary=forecast):
+    runpy.run_path("app.py")
+"""
+
+
+@pytest.fixture
+def dashboard_url(tmp_path):
+    script = tmp_path / "slow_dashboard.py"
+    script.write_text(STUB, encoding="utf-8")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    process = subprocess.Popen(
+        [sys.executable, "-m", "streamlit", "run", str(script),
+         "--server.address=127.0.0.1", f"--server.port={port}",
+         "--server.headless=true", "--browser.gatherUsageStats=false"],
+        cwd=ROOT,
+    )
+    try:
+        deadline = monotonic() + 20
+        while monotonic() < deadline:
+            try:
+                with urlopen(url + "/_stcore/health", timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except URLError:
+                sleep(0.2)
+        else:
+            pytest.fail("Streamlit lokal tidak siap")
+        yield url
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
+@pytest.mark.skipif(not os.getenv("TEST_BROWSER_CHANNEL"), reason="Uji browser opsional")
+def test_analysis_transition(dashboard_url):
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.environ["TEST_BROWSER_CHANNEL"])
+        page = browser.new_page()
+        page.set_default_timeout(15000)
+        page.goto(dashboard_url)
+        page.get_by_role("tab", name="Analisis").click()
+        panel = page.get_by_role("tabpanel", name="Analisis")
+        charts = panel.locator("svg.main-svg:visible")
+        for mode, heading in [
+            ("Prediksi harian", "Volume berita harian"),
+            ("Kategori", "Porsi kategori per media"),
+            ("Prediksi harian", "Volume berita harian"),
+        ]:
+            panel.get_by_role("combobox", name="Pilih analisis").click()
+            page.get_by_role("option", name=mode, exact=True).click()
+            loading = panel.get_by_text(f"Memuat {mode.lower()}")
+            expect(loading).to_be_visible()
+            assert charts.count() == 0, "Grafik sebelumnya masih terlihat"
+            assert panel.get_by_text("Sumber analisis").count() == 0
+            expect(panel.get_by_role("heading", name=heading)).to_be_visible()
+            expect(charts.first).to_be_visible()
+            expect(loading).not_to_be_visible()
+        browser.close()

@@ -275,13 +275,13 @@ border-radius:14px;padding:14px 18px;box-shadow:0 3px 9px #16314505}
 background:#254961;border-radius:50%;margin-right:8px}
 [data-testid=stColumn]:nth-child(2) [data-testid=stMetricLabel] p:before{background:#006B66}
 [data-testid=stColumn]:nth-child(3) [data-testid=stMetricLabel] p:before{background:#A8441F}
-[data-baseweb=tab-list]{gap:1.5rem}
-[data-baseweb=tab] p{font-size:.94rem;font-weight:600}
+[data-testid=stMain] [role=tablist]{gap:1.5rem}
+[data-testid=stMain] [role=tab] p{font-size:.94rem;font-weight:600}
 [data-testid=stMain] h3{font-size:1.15rem;letter-spacing:-.025em;padding:.2rem 0}
 [data-testid=stMain] [data-testid=stVerticalBlock][style*="border: 1px"]{background:white}
 [data-testid=stMain] :focus-visible,[data-testid=stSidebar] :focus-visible,.data-scroll:focus-visible{
 outline:3px solid #185DAB!important;outline-offset:2px}
-[data-baseweb=tab]:focus-visible{outline-offset:-3px!important}
+[data-testid=stMain] [role=tab]:focus-visible{outline-offset:-3px!important}
 [data-testid=stCaptionContainer]{opacity:1!important}
 [data-testid=stCaptionContainer] p{color:#40576B!important;font-size:.9rem;line-height:1.55}
 .data-scroll{max-height:22rem;overflow:auto;border-radius:6px}
@@ -296,7 +296,7 @@ outline:3px solid #185DAB!important;outline-offset:2px}
 /* Sisakan dua baris saat kartu menyempit, termasuk saat sidebar dibuka. */
 [data-testid=stMetricLabel] p{white-space:normal;line-height:1.25}
 @container (max-width: 140px){
-[data-testid=stMetricLabel]{min-height:2.2rem}
+[data-testid=stMain] [data-testid=stMetricLabel]{min-height:2.5rem}
 }
 @media(max-width:800px){
 .mast{padding:18px}.mast p{font-size:13px}.mast:before{opacity:.4}
@@ -304,9 +304,9 @@ outline:3px solid #185DAB!important;outline-offset:2px}
 [data-testid=stMain] [data-testid=stColumn]{min-width:calc(50% - 5px)!important;flex:1 1 45%!important}
 [data-testid=stMetric]{padding:11px 9px}
 [data-testid=stMetricLabel] p{font-size:.82rem}
-[data-baseweb=tab-list]{gap:clamp(.4rem,3vw,1rem)}
-[data-baseweb=tab] p{font-size:clamp(.85rem,3.6vw,.95rem)}
-[data-baseweb=tab]{min-height:44px;min-width:44px}
+[data-testid=stMain] [role=tablist]{gap:clamp(.25rem,2vw,1rem)}
+[data-testid=stMain] [role=tab] p{font-size:clamp(.85rem,3.6vw,.95rem)}
+[data-testid=stMain] [role=tab]{min-height:44px;min-width:44px;justify-content:center}
 [data-testid=stMain] h3{font-size:1rem}
 [data-testid=stMain] [data-testid=stColumn]:only-child{flex-basis:100%!important}}
 </style>
